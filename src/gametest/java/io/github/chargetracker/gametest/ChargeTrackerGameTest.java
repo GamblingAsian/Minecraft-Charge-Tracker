@@ -369,7 +369,7 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 				+ "color:\"#55AAFF\",font:\"minebounds:item_name\"}],lore=[\"Use 1 Mystic Ash to Gain 50 Charges\","
 				+ "{text:\"\",italic:false,extra:[{text:\"" + charges + "\",color:\"#BBFFFF\"},{text:\"\uE114\"," + shift
 				+ "},{text:\"ᴄʜᴀʀɢᴇꜱ\",color:\"aqua\"},{text:\"\uE116\uE115\uE113\"," + shift
-				+ "},{text:\"\uA96B\",color:\"#" + level + "86A5\",font:\"minecraft:default\"},{text:\"\uE101\"," + shift
+				+ "},{text:\"\uA96C\",color:\"#" + level + "86A5\",font:\"minecraft:default\"},{text:\"\uE101\"," + shift
 				+ "}]}]]");
 		settle();
 	}

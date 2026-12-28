@@ -78,8 +78,21 @@ class ServerTextTest {
 		assertNoBar(chargeLine(text(BAR, Integer.parseInt(color, 16))));
 	}
 
+	/** The bars were A96B and A96D until the server's pack of 2026-12-28 moved them to A96C and A96E. */
 	@ParameterizedTest
-	@ValueSource(strings = {"\uA96A", "\uA96C", "\uA96E", "\uE101", "\u2588", "|||||", "899", " "})
+	@ValueSource(strings = {"\uA96B", "\uA96C", "\uA96D", "\uA96E"})
+	void readsBarsThatThePackMoved(String bar) {
+		assertLevel(PARTIAL_LEVEL, chargeLine(text(bar, PARTIAL)));
+	}
+
+	@Test
+	void ignoresAbilityBoxes() {
+		// One row high, in the first colour, as the server sends it.
+		assertNoBar(chargeLine(text("\uA96B", 46 << 16 | 128 + (1 << 3) << 8 | 165)));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\uE101", "\u2588", "|||||", "899", " "})
 	void ignoresUnexpectedSymbols(String symbol) {
 		assertNoBar(chargeLine(text(symbol, PARTIAL)));
 	}
