@@ -33,6 +33,7 @@ public final class ChargeDetector {
 		this.configManager = configManager;
 	}
 
+	/** Empty when the item has no readable charge count and is not broken either. */
 	public Optional<DetectedCharge> detect(ItemStack stack) {
 		if (stack.isEmpty()) {
 			return Optional.empty();
@@ -47,18 +48,21 @@ public final class ChargeDetector {
 		}
 
 		Refill refill = Refill.parse(loreLines(stack)).orElse(null);
+		Broken broken = Broken.parse(loreLines(stack)).orElse(null);
 		if (lore.isPresent()) {
 			return Optional.of(new DetectedCharge(
-					withServerLevel(withMaxFrom(lore.get(), data), stack, text), Source.LORE, refill));
+					withServerLevel(withMaxFrom(lore.get(), data), stack, text), Source.LORE, refill, broken));
 		}
 		Optional<ChargeReading> name = text.parseName(stack.getHoverName().getString());
 		if (name.isPresent()) {
-			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME, refill));
+			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME, refill, broken));
 		}
 		if (data.isEmpty()) {
 			logUnreadable(stack, text);
+			return broken == null ? Optional.empty()
+					: Optional.of(new DetectedCharge(null, Source.LORE, refill, broken));
 		}
-		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA, refill));
+		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA, refill, broken));
 	}
 
 	/** Notes lore that mentions charges but could not be read, which is what a bug report needs. */

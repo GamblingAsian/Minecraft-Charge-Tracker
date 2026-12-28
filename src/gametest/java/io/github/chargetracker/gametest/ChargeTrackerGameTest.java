@@ -41,6 +41,7 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 			settings();
 			move();
 			refillAndWarning();
+			broken();
 			settingsScreen();
 		}
 		expect("cleared after disconnect", "");
@@ -245,6 +246,62 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 		select(0);
 	}
 
+	/** The lines of a broken Minebounds flask, and of a broken sword that has no charges. */
+	private void broken() {
+		String lines = "\"∞ ᴅᴜʀᴀʙɪʟɪᴛʏ\",\"692 ᴄʜᴀʀɢᴇꜱ\",\"\uA8F4 ᴅᴇᴀᴛʜʙᴏᴜɴᴅ\"";
+		String line = ",\"\uE123 ʙʀᴏᴋᴇɴ (25,000 ɢᴇᴍꜱ ᴛᴏ ʀᴇᴘᴀɪʀ)\"";
+		String flask = "item replace entity @a hotbar.6 with paper[custom_name=\"Cursed Flask\",lore=[" + lines;
+		String sword = "item replace entity @a hotbar.7 with iron_sword[custom_name=\"Bound Sword\",lore=[\"\"";
+		AtomicInteger sounds = new AtomicInteger();
+		context.runOnClient(client -> ChargeTrackerClient.tracker().setWarningListener(empty -> sounds.incrementAndGet()));
+
+		select(6);
+		server(flask + "]]");
+		settle();
+		expect("working flask", "Cursed Flask=692");
+		check("no warning for a working item", !tracked().getFirst().low() && sounds.get() == 0);
+		// As on death: the inventory is emptied before the broken item is handed out.
+		server("item replace entity @a hotbar.6 with air");
+		settle();
+		server(flask + line + "]]");
+		settle();
+		expect("broken flask", "Cursed Flask=692 broken");
+		check("repair price", tracked().getFirst().broken().repairCost().equals("25,000 gems"));
+		check("broken item flashes, one sound", tracked().getFirst().low() && sounds.get() == 1);
+		context.waitFor(client -> ChargeTrackerClient.tracker().ticks() % 12 == 1);
+		screenshot("broken");
+		context.waitFor(client -> ChargeTrackerClient.tracker().ticks() % 12 == 7);
+		screenshot("broken-off");
+		select(0);
+		select(6);
+		check("no second sound for the same break", sounds.get() == 1);
+
+		server(sword + line + "]]");
+		select(7);
+		settle();
+		expect("broken sword without charges", "Bound Sword=broken");
+		check("sound for the sword", tracked().getFirst().low() && sounds.get() == 2);
+		command("chargeinfo");
+		command("chargeinfo inspect");
+		command("chargeinfo set low_warning false");
+		check("still listed without warnings", tracked().size() == 1 && !tracked().getFirst().low());
+		command("chargeinfo set low_warning true");
+		server(sword + "]]");
+		settle();
+		expect("repaired sword", "");
+		server(sword + line + "]]");
+		settle();
+		check("sounds again when it breaks again", sounds.get() == 3);
+
+		command("chargeinfo mode inventory");
+		context.waitFor(client -> ChargeTrackerClient.tracker().ticks() % 12 == 1);
+		screenshot("broken-inventory");
+		command("chargeinfo mode held");
+		server("item replace entity @a hotbar.6 with air");
+		server("item replace entity @a hotbar.7 with air");
+		select(0);
+	}
+
 	private void settingsScreen() {
 		command("chargeinfo settings");
 		context.waitForScreen(SettingsScreen.class);
@@ -355,8 +412,9 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 
 	private void expect(String what, String expected) {
 		String actual = tracked().stream()
-				.map(item -> item.name().getString() + "=" + item.reading().current()
-						+ (item.reading().hasMax() ? "/" + item.reading().max() : ""))
+				.map(item -> item.name().getString() + "=" + (!item.hasCharges() ? "broken"
+						: item.reading().current() + (item.reading().hasMax() ? "/" + item.reading().max() : "")
+								+ (item.broken() != null ? " broken" : "")))
 				.collect(Collectors.joining(", "));
 		if (!actual.equals(expected)) {
 			throw new AssertionError(what + ": expected <" + expected + "> but was <" + actual + ">");

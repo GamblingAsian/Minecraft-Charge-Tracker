@@ -158,10 +158,19 @@ public final class ChargeInfoCommand {
 		}
 		feedback(context, Component.translatable("chargetracker.command.refreshed", items.size()));
 		for (TrackedItem item : items) {
+			MutableComponent line = Component.literal(" - ").append(item.name()).append(": ");
+			if (item.broken() != null) {
+				line.append(Component.translatable("chargetracker.hud.broken").withStyle(ChatFormatting.RED))
+						.append(item.hasCharges() ? ", " : "");
+			}
+			if (!item.hasCharges()) {
+				context.getSource().sendFeedback(line);
+				continue;
+			}
 			ChargeReading reading = item.reading();
 			String count = reading.current() + (reading.hasMax() ? " / " + reading.max() : "")
 					+ (reading.hasLevel() ? " (" + reading.percent() + "%)" : "");
-			context.getSource().sendFeedback(Component.literal(" - ").append(item.name()).append(": ")
+			context.getSource().sendFeedback(line
 					.append(Component.literal(count).withColor(ChargeLevel.of(reading).rgb())));
 		}
 		return items.size();
@@ -221,10 +230,11 @@ public final class ChargeInfoCommand {
 		}
 		inspectLine(context, "Custom data", data == null ? "none" : data.copyTag().toString());
 		inspectLine(context, "Detected", new ChargeDetector(configManager).detect(stack)
-				.map(charge -> charge.reading().current()
+				.map(charge -> (charge.broken() != null ? "broken, " : "") + (charge.reading() == null
+						? "no charge count" : charge.reading().current()
 						+ (charge.reading().hasMax() ? " / " + charge.reading().max() : ", maximum unknown")
 						+ (charge.reading().hasLevel() ? ", " + charge.reading().percent() + "%" : "")
-						+ " (from " + charge.source().label() + ")")
+						+ " (from " + charge.source().label() + ")"))
 				.orElse("no reliable charge count"));
 		return 1;
 	}

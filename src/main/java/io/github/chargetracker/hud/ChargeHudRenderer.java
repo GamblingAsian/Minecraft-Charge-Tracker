@@ -3,6 +3,7 @@ package io.github.chargetracker.hud;
 import io.github.chargetracker.config.ChargeTrackerConfig;
 import io.github.chargetracker.config.ChargeTrackerConfig.Position;
 import io.github.chargetracker.config.ConfigManager;
+import io.github.chargetracker.detect.Broken;
 import io.github.chargetracker.detect.ChargeReading;
 import io.github.chargetracker.detect.Refill;
 import io.github.chargetracker.track.ItemTrackingManager;
@@ -41,6 +42,7 @@ public final class ChargeHudRenderer implements HudElement {
 	private static final int TITLE = 0xC9A6FF;
 	private static final int LABEL = 0xAAAAAA;
 	private static final int DETAIL = 0xC5E7FF;
+	private static final int BROKEN = 0xFF5555;
 	private static final int WARNING = 0xA0D01818;
 	private static final int BAR_BACKGROUND = 0x303038;
 
@@ -90,8 +92,13 @@ public final class ChargeHudRenderer implements HudElement {
 		int textWidth = MIN_TEXT_WIDTH;
 		for (TrackedItem item : items) {
 			textWidth = Math.max(textWidth, scaledWidth(font, item.name(), textSize));
-			textWidth = Math.max(textWidth, scaledWidth(font, chargeText(item, config), textSize)
-					+ scaledWidth(font, Component.literal(" +999"), textSize));
+			if (item.broken() != null) {
+				textWidth = Math.max(textWidth, scaledWidth(font, brokenText(item.broken()), textSize));
+			}
+			if (item.hasCharges()) {
+				textWidth = Math.max(textWidth, scaledWidth(font, chargeText(item, config), textSize)
+						+ scaledWidth(font, Component.literal(" +999"), textSize));
+			}
 			for (Detail detail : details(item)) {
 				textWidth = Math.max(textWidth, scaledWidth(font, detail.text(), textSize));
 			}
@@ -165,7 +172,7 @@ public final class ChargeHudRenderer implements HudElement {
 
 	private static List<Detail> details(TrackedItem item) {
 		List<Detail> details = new ArrayList<>(2);
-		if (item.secondsLeft() != TrackedItem.UNKNOWN && item.reading().current() > 0) {
+		if (item.secondsLeft() != TrackedItem.UNKNOWN && item.broken() == null && item.reading().current() > 0) {
 			long minutes = item.secondsLeft() / 60;
 			Component text = minutes < 1 ? Component.translatable("chargetracker.hud.time_short")
 					: minutes < 60 ? Component.translatable("chargetracker.hud.time_minutes", minutes)
@@ -185,19 +192,19 @@ public final class ChargeHudRenderer implements HudElement {
 	}
 
 	private static int rowHeight(TrackedItem item, ChargeTrackerConfig config, int lineHeight) {
-		int height = lineHeight * 2 + LINE_GAP + details(item).size() * (lineHeight + LINE_GAP)
-				+ (config.showBar && item.reading().hasLevel() ? LINE_GAP + BAR_HEIGHT : 0);
+		int lines = 1 + (item.broken() != null ? 1 : 0) + (item.hasCharges() ? 1 : 0) + details(item).size();
+		int height = lines * (lineHeight + LINE_GAP) - LINE_GAP
+				+ (config.showBar && item.hasCharges() && item.reading().hasLevel() ? LINE_GAP + BAR_HEIGHT : 0);
 		return Math.max(height, config.showIcon ? ICON_SIZE : 0);
 	}
 
 	private void drawRow(GuiGraphicsExtractor graphics, Font font, TrackedItem item, ChargeTrackerConfig config,
 			int y, int rowHeight, int lineHeight, int iconWidth, int textWidth) {
-		ChargeReading reading = item.reading();
-		int levelColor = color(ChargeLevel.of(reading).rgb(), config.opacity);
 		int textX = PADDING + iconWidth;
 
-		// Flashes until the item is recharged. All low items flash together.
-		if (item.low() && tracker.ticks() / BLINK_TICKS % 2 == 0) {
+		// Flashes until the item is recharged or repaired. All low items flash together.
+		boolean flash = item.low() && tracker.ticks() / BLINK_TICKS % 2 == 0;
+		if (flash) {
 			graphics.fill(PADDING - 2, y - 2, textX + textWidth + 2, y + rowHeight + 2, WARNING);
 		}
 
@@ -211,7 +218,28 @@ public final class ChargeHudRenderer implements HudElement {
 
 		drawText(graphics, font, item.name(), textX, y, textWidth, config.textSize, color(0xFFFFFF, config.opacity));
 
-		int chargeY = y + lineHeight + LINE_GAP;
+		int nextY = y + lineHeight + LINE_GAP;
+		if (item.broken() != null) {
+			// White while the red flash is behind it, to stay readable.
+			drawText(graphics, font, brokenText(item.broken()), textX, nextY, textWidth, config.textSize,
+					color(flash ? 0xFFFFFF : BROKEN, config.opacity));
+			nextY += lineHeight + LINE_GAP;
+		}
+		if (item.hasCharges()) {
+			nextY = drawCharges(graphics, font, item, config, nextY, lineHeight, textX, textWidth);
+		}
+		for (Detail detail : details(item)) {
+			drawText(graphics, font, detail.text(), textX, nextY, textWidth, config.textSize,
+					color(detail.rgb(), config.opacity));
+			nextY += lineHeight + LINE_GAP;
+		}
+	}
+
+	/** Draws the charge count and its bar. Returns where the next line starts. */
+	private int drawCharges(GuiGraphicsExtractor graphics, Font font, TrackedItem item, ChargeTrackerConfig config,
+			int chargeY, int lineHeight, int textX, int textWidth) {
+		ChargeReading reading = item.reading();
+		int levelColor = color(ChargeLevel.of(reading).rgb(), config.opacity);
 		Component charges = chargeText(item, config);
 		drawText(graphics, font, charges, textX, chargeY, textWidth, config.textSize, levelColor);
 		if (item.lastChange() != 0 && tracker.ticks() - item.changedAt() < CHANGE_VISIBLE_TICKS) {
@@ -233,11 +261,12 @@ public final class ChargeHudRenderer implements HudElement {
 			}
 			graphics.fill(textX + 1, barY + 1, textX + 1 + filled, barY + BAR_HEIGHT - 1, levelColor);
 		}
-		for (Detail detail : details(item)) {
-			drawText(graphics, font, detail.text(), textX, nextY, textWidth, config.textSize,
-					color(detail.rgb(), config.opacity));
-			nextY += lineHeight + LINE_GAP;
-		}
+		return nextY;
+	}
+
+	private static Component brokenText(Broken broken) {
+		return broken.repairCost().isEmpty() ? Component.translatable("chargetracker.hud.broken")
+				: Component.translatable("chargetracker.hud.broken_cost", broken.repairCost());
 	}
 
 	private static Component chargeText(TrackedItem item, ChargeTrackerConfig config) {

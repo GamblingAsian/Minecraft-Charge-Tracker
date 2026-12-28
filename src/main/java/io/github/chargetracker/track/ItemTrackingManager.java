@@ -12,8 +12,10 @@ import io.github.chargetracker.detect.Refill;
 import io.github.chargetracker.detect.ServerText;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -35,6 +37,8 @@ public final class ItemTrackingManager {
 	private final ChargeDetector detector;
 	private final ItemCounter counter = new ItemCounter();
 	private final Map<String, UsageEstimator> usage = new HashMap<>();
+	/** Names of broken items that were already warned about. Kept when changing servers, so it sounds once. */
+	private final Set<String> knownBroken = new HashSet<>();
 	private Consumer<Boolean> warningListener = empty -> { };
 	private Slot[] slots = new Slot[0];
 	private List<TrackedItem> items = List.of();
@@ -47,7 +51,7 @@ public final class ItemTrackingManager {
 		this.detector = detector;
 	}
 
-	/** Called with false when an item gets low on charges, and with true when it is empty. */
+	/** Called with false when an item gets low on charges, and with true when it is empty or broken. */
 	public void setWarningListener(Consumer<Boolean> listener) {
 		warningListener = listener;
 	}
@@ -131,6 +135,7 @@ public final class ItemTrackingManager {
 			dirty = true;
 		}
 		if (dirty) {
+			warnIfBroken();
 			items = buildSnapshot();
 			dirty = false;
 		}
@@ -151,10 +156,11 @@ public final class ItemTrackingManager {
 		slot.remember(stack);
 		slot.seenAt = ticks;
 		slot.charge = detector.detect(stack).orElse(null);
-		slot.name = slot.charge == null ? null : ServerText.plainName(stack.getHoverName());
+		slot.name = stack.isEmpty() ? null : ServerText.plainName(stack.getHoverName());
 		slot.icon = slot.charge == null ? ItemStack.EMPTY : stack.copy();
 
 		boolean sameItem = before != null && slot.charge != null && continuous && !moving
+				&& before.reading() != null && slot.charge.reading() != null
 				&& before.source() == slot.charge.source() && nameBefore.getString().equals(slot.name.getString());
 		if (!sameItem) {
 			slot.lastChange = 0;
@@ -167,7 +173,8 @@ public final class ItemTrackingManager {
 				warnIfLow(slot, before.reading());
 			}
 		}
-		if (before != null || slot.charge != null) {
+		// Items without charges matter while something is broken, because one may be the repaired item.
+		if (before != null || slot.charge != null || !knownBroken.isEmpty()) {
 			dirty = true;
 		}
 	}
@@ -183,6 +190,35 @@ public final class ItemTrackingManager {
 		}
 	}
 
+	/**
+	 * Plays the warning once for each item that breaks.
+	 *
+	 * <p>Goes by name and not by slot, because items break on death, when the inventory is emptied and
+	 * handed out again. An item is forgotten once it is seen in working order.
+	 */
+	private void warnIfBroken() {
+		ChargeTrackerConfig config = configManager.get();
+		Set<String> broken = new HashSet<>();
+		Set<String> working = new HashSet<>();
+		for (int i = 0; i < slots.length; i++) {
+			Slot slot = slots[i];
+			// In held mode the other slots are not kept up to date.
+			if (slot.name == null || config.mode == Mode.HELD && i != selectedSlot) {
+				continue;
+			}
+			if (slot.charge == null || slot.charge.broken() == null) {
+				working.add(slot.name.getString());
+			} else if (passesFilter(config, slot)) {
+				broken.add(slot.name.getString());
+			}
+		}
+		working.removeAll(broken);
+		knownBroken.removeAll(working);
+		if (knownBroken.addAll(broken) && config.lowWarning) {
+			warningListener.accept(true);
+		}
+	}
+
 	private static boolean isLow(ChargeTrackerConfig config, ChargeReading reading) {
 		return reading.current() == 0 || reading.hasLevel() && reading.level() <= config.warnPercent / 100.0;
 	}
@@ -195,7 +231,9 @@ public final class ItemTrackingManager {
 			if (slot.charge == null || (config.mode == Mode.HELD && i != selectedSlot)) {
 				continue;
 			}
-			if (!config.showZeroCharges && slot.charge.reading().current() == 0) {
+			ChargeReading reading = slot.charge.reading();
+			boolean broken = slot.charge.broken() != null;
+			if (!config.showZeroCharges && !broken && reading.current() == 0) {
 				continue;
 			}
 			if (!passesFilter(config, slot)) {
@@ -204,11 +242,11 @@ public final class ItemTrackingManager {
 			Refill refill = slot.charge.refill();
 			long refillItems = config.showRefill && refill != null ? counter.count(refill.key()) : TrackedItem.UNKNOWN;
 			UsageEstimator estimator = config.showTimeLeft ? usage.get(slot.name.getString()) : null;
-			long secondsLeft = estimator == null ? TrackedItem.UNKNOWN
-					: estimator.secondsLeft(slot.charge.reading().current()).orElse(TrackedItem.UNKNOWN);
+			long secondsLeft = estimator == null || reading == null ? TrackedItem.UNKNOWN
+					: estimator.secondsLeft(reading.current()).orElse(TrackedItem.UNKNOWN);
 			result.add(new TrackedItem(i, slot.icon, slot.name, slot.charge, i == selectedSlot, slot.lastChange,
 					slot.changedAt, refillItems, secondsLeft,
-					config.lowWarning && isLow(config, slot.charge.reading())));
+					config.lowWarning && (broken || isLow(config, reading))));
 		}
 		return List.copyOf(result);
 	}
