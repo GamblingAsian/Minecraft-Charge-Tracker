@@ -161,8 +161,8 @@ Install [JDK 25](https://adoptium.net/) and Git, clone the repository and open i
 ```
 
 On Windows use `gradlew.bat`. GitHub Actions builds every push, runs the unit and in-game tests, and stores the
-JAR and the test screenshots as artifacts. Pushing a tag such as `v1.0.0` also publishes a release if all tests
-pass; set the same `version` in `gradle.properties` first.
+JAR and the test screenshots as artifacts. Raising `version` in `gradle.properties` on `main` also publishes a
+release if all tests pass.
 
 | Package | Job |
 | --- | --- |
