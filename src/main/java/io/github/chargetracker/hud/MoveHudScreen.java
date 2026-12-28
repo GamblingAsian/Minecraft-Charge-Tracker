@@ -121,6 +121,6 @@ public final class MoveHudScreen extends Screen {
 	private static TrackedItem example() {
 		return new TrackedItem(0, new ItemStack(Items.BLAZE_ROD), Component.translatable("chargetracker.move.example"),
 				new DetectedCharge(new ChargeReading(75, 100), DetectedCharge.Source.LORE, null), false, 0, 0,
-				TrackedItem.UNKNOWN, TrackedItem.UNKNOWN, TrackedItem.NEVER);
+				TrackedItem.UNKNOWN, TrackedItem.UNKNOWN, false);
 	}
 }

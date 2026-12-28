@@ -34,7 +34,6 @@ public final class ChargeHudRenderer implements HudElement {
 	private static final int HOTBAR_HALF_WIDTH = 91 + 29;
 	private static final int HOTBAR_AREA_HEIGHT = 60;
 	private static final int CHANGE_VISIBLE_TICKS = 30;
-	private static final int WARNING_TICKS = 80;
 	private static final int BLINK_TICKS = 6;
 
 	private static final int BACKGROUND = 0x101018;
@@ -197,9 +196,8 @@ public final class ChargeHudRenderer implements HudElement {
 		int levelColor = color(ChargeLevel.of(reading).rgb(), config.opacity);
 		int textX = PADDING + iconWidth;
 
-		// Blinks for a few seconds after the charges became low or empty.
-		long sinceWarning = tracker.ticks() - item.warnedAt();
-		if (sinceWarning < WARNING_TICKS && sinceWarning / BLINK_TICKS % 2 == 0) {
+		// Flashes until the item is recharged. All low items flash together.
+		if (item.low() && tracker.ticks() / BLINK_TICKS % 2 == 0) {
 			graphics.fill(PADDING - 2, y - 2, textX + textWidth + 2, y + rowHeight + 2, WARNING);
 		}
 

@@ -1,8 +1,8 @@
 {
   "chargetracker.hud.title": "ITEM CHARGE TRACKER",
   "chargetracker.hud.time_short": "<1 min left",
-  "chargetracker.hud.time_minutes": "~%s min left",
-  "chargetracker.hud.time_hours": "~%s h %s min left",
+  "chargetracker.hud.time_minutes": "%s min left",
+  "chargetracker.hud.time_hours": "%s h %s min left",
   "chargetracker.hud.refill": "%s: %s (+%s)",
   "chargetracker.hud.refill_none": "%s: %s",
   "chargetracker.settings.title": "Charge Tracker Settings",

@@ -10,7 +10,7 @@ small HUD. It is made for servers with custom items, where charges are written i
 - Current charges, capacity, colour-coded bar, item icon and optional percentage
 - Held item mode and inventory mode (hotbar, inventory, armour and offhand)
 - Updates within one tick when charges change, and briefly shows the difference (`-1`, `+5`)
-- Warns with a sound and a blinking row when an item gets low or runs out
+- Warns with a sound when an item gets low or runs out, and flashes its row until it is recharged
 - Counts the refill items you carry and the charges they are worth
 - Estimates how long the charges last at your recent pace
 - Settings screen, also available from [Mod Menu](https://modrinth.com/mod/modmenu)

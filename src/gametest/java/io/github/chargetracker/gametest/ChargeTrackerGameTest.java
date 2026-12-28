@@ -11,6 +11,7 @@ import io.github.chargetracker.hud.MoveHudScreen;
 import io.github.chargetracker.hud.SettingsScreen;
 import io.github.chargetracker.track.TrackedItem;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -216,20 +217,27 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 		}
 		long seconds = tracked().getFirst().secondsLeft();
 		check("time left is plausible: " + seconds, seconds > 491 && seconds < 1100);
-		check("no warning above the limit", tracked().getFirst().warnedAt() == TrackedItem.NEVER);
+		AtomicInteger sounds = new AtomicInteger();
+		context.runOnClient(client -> ChargeTrackerClient.tracker().setWarningListener(empty -> sounds.incrementAndGet()));
+		check("no flashing above the limit", !tracked().getFirst().low());
 		screenshot("details");
 
 		minebounds(--charges, "19");
-		check("warns when crossing 10%", tracked().getFirst().warnedAt() != TrackedItem.NEVER);
-		long warnedAt = tracked().getFirst().warnedAt();
-		context.waitFor(client -> (ChargeTrackerClient.tracker().ticks() - warnedAt) % 12 == 1);
+		check("warns when crossing 10%", tracked().getFirst().low() && sounds.get() == 1);
+		minebounds(--charges, "12");
+		context.waitTicks(120);
+		check("still flashing long after, with one sound", tracked().getFirst().low() && sounds.get() == 1);
+		context.waitFor(client -> ChargeTrackerClient.tracker().ticks() % 12 == 1);
 		screenshot("warning");
-		minebounds(--charges, "19");
-		check("warns only once", tracked().getFirst().warnedAt() == warnedAt);
+		context.waitFor(client -> ChargeTrackerClient.tracker().ticks() % 12 == 7);
+		screenshot("warning-off");
 		minebounds(charges + 50, "1D");
-		check("refill ends the warning", tracked().getFirst().warnedAt() == TrackedItem.NEVER);
+		check("refill ends the flashing", !tracked().getFirst().low());
 		minebounds(0, "00");
-		check("warns when empty", tracked().getFirst().warnedAt() != TrackedItem.NEVER);
+		check("warns when empty", tracked().getFirst().low() && sounds.get() == 2);
+		command("chargeinfo set low_warning false");
+		check("flashing can be turned off", !tracked().getFirst().low());
+		command("chargeinfo set low_warning true");
 
 		server("item replace entity @a hotbar.5 with air");
 		server("item replace entity @a inventory.9 with air");
