@@ -15,6 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The mod's updater rejects a release whose tag differs from the version in the JAR's name.
+      - name: Check that the tag matches the mod version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in gradle.properties (expected v$version)"
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,10 +39,34 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
-  # Pushing a tag such as v1.0.0 publishes a release with the JAR attached.
+  # Starts the real game on a virtual screen and runs ChargeTrackerGameTest.
+  game-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install a virtual screen and software graphics drivers
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      - name: Test the mod in the game
+        run: xvfb-run --auto-servernum ./gradlew runClientGameTest --console=plain
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: game-test-results
+          path: |
+            build/run/clientGameTest/screenshots
+            build/run/clientGameTest/logs
+            build/run/clientGameTest/crash-reports
+
+  # Pushing a tag such as v1.0.0 publishes a release with the JAR attached, but only if both jobs above pass.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, game-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
