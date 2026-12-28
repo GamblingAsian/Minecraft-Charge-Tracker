@@ -73,6 +73,10 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 
 		select(1);
 		expect("switched item", "Splashdown Staff=899/999");
+		give("hotbar.1", "paper", "Splashdown Staff", "899 CHARGES \uE154\uA96B\uE155");
+		settle();
+		expect("server glyphs", "Splashdown Staff=899");
+		give("hotbar.1", "trident", "Splashdown Staff", "Charges: 899/999");
 		select(3);
 		expect("durability is not a charge", "");
 		select(0);

@@ -1,10 +1,13 @@
 package io.github.chargetracker.detect;
 
+import io.github.chargetracker.ChargeTrackerClient;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.DetectedCharge.Source;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +21,10 @@ import net.minecraft.world.item.component.ItemLore;
  * custom data. Vanilla durability is deliberately not treated as charges.
  */
 public final class ChargeDetector {
+	private static final int MAX_LOGGED_ITEMS = 30;
+
 	private final ConfigManager configManager;
+	private final Set<String> logged = new HashSet<>();
 	private ChargeTextParser parser;
 	private int parserRevision = -1;
 
@@ -46,7 +52,36 @@ public final class ChargeDetector {
 		if (name.isPresent()) {
 			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME));
 		}
+		if (data.isEmpty()) {
+			logUnreadable(stack, text);
+		}
 		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA));
+	}
+
+	/** Notes lore that mentions charges but could not be read, which is what a bug report needs. */
+	private void logUnreadable(ItemStack stack, ChargeTextParser text) {
+		ItemLore lore = stack.get(DataComponents.LORE);
+		if (lore == null || logged.size() >= MAX_LOGGED_ITEMS || !logged.add(stack.getHoverName().getString())) {
+			return;
+		}
+		for (Component line : lore.lines()) {
+			if (text.mentionsKeyword(line.getString())) {
+				ChargeTrackerClient.LOGGER.info("No charge count read from: {}", escape(line.toString()));
+			}
+		}
+	}
+
+	/** Makes invisible and custom characters readable in the log. */
+	public static String escape(String text) {
+		StringBuilder result = new StringBuilder(text.length());
+		for (char c : text.toCharArray()) {
+			if (c >= ' ' && c <= '~') {
+				result.append(c);
+			} else {
+				result.append(String.format("\\u%04X", (int) c));
+			}
+		}
+		return result.toString();
 	}
 
 	/** Takes the capacity from custom data, but only if both sources agree on the current count. */

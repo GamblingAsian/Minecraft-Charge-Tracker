@@ -61,15 +61,15 @@ class ChargeTextParserTest {
 		assertEquals(Optional.empty(), lines(line));
 	}
 
-	/** Lines from real server tooltips. The bar and the small icons are resource pack glyphs. */
+	/** Lines from real server tooltips, with the glyphs that server's resource pack uses for bar and icons. */
 	@ParameterizedTest
 	@CsvSource({"800, 0, 25", "∞, 899, 50", "198, 120, 20", "1534, 1449, 150"})
 	void readsServerTooltips(String durability, long charges, int gained) {
-		String bar = " \uE001\uE002\uF801\uE002";
-		assertEquals(reading(charges, NONE), lines("26 \uE010 STRENGTH", "",
+		String bar = " \uE154\uA96B\uE155\uA96D\uA8D3";
+		assertEquals(reading(charges, NONE), lines("26 \uA8F4 STRENGTH", "",
 				"Use 1 Trainer's Ash to Gain " + gained + " Charges", "24 RANGE", "1.6s COOLDOWN",
-				durability + " DURABILITY" + bar, charges + " CHARGES" + bar, "REQ. \uE010 LV 15",
-				"COLLECTOR: \uE011 1.000"));
+				durability + " DURABILITY" + bar, charges + " CHARGES" + bar, "REQ. \uA8F4 LV 15",
+				"COLLECTOR: \uA425 1.000"));
 	}
 
 	@Test

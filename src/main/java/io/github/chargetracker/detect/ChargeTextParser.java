@@ -167,29 +167,42 @@ public final class ChargeTextParser {
 		return FORMATTING_CODE.matcher(text).replaceAll("");
 	}
 
-	/** Removes colour codes, folds stylised letters (small caps, full width) to ASCII and lower-cases. */
+	/**
+	 * Removes colour codes, folds stylised letters (small caps, full width) to ASCII and lower-cases.
+	 *
+	 * <p>Server resource packs draw icons and bars with rare characters from U+A000 to U+ABFF. Unicode
+	 * calls many of them letters or digits, so they are blanked here to not be taken for words.
+	 */
 	public static String normalize(String text) {
-		String folded = Normalizer.normalize(stripFormatting(text), Normalizer.Form.NFKC);
-		StringBuilder result = new StringBuilder(folded.length());
-		for (int i = 0; i < folded.length(); i++) {
-			char c = folded.charAt(i);
+		String plain = stripFormatting(text);
+		StringBuilder folded = new StringBuilder(plain.length());
+		for (int i = 0; i < plain.length(); i++) {
+			char c = plain.charAt(i);
 			int smallCap = SMALL_CAPS.indexOf(c);
 			if (smallCap >= 0) {
-				result.append(SMALL_CAPS_LATIN.charAt(smallCap));
+				folded.append(SMALL_CAPS_LATIN.charAt(smallCap));
 			} else {
-				result.append(c == '⁄' ? '/' : c);
+				folded.append(c >= '\uA000' && c <= '\uABFF' ? ' ' : c);
 			}
 		}
-		return result.toString().toLowerCase(Locale.ROOT).trim();
+		return Normalizer.normalize(folded, Normalizer.Form.NFKC).replace('⁄', '/').toLowerCase(Locale.ROOT).trim();
+	}
+
+	/** Whether the text mentions charges at all, even if no count could be read. */
+	public boolean mentionsKeyword(String text) {
+		String normalized = normalize(text);
+		return keywords.stream().anyMatch(keyword -> normalized.contains(keyword.word));
 	}
 
 	private static final class KeywordPatterns {
+		private final String word;
 		private final Pattern keywordFirst;
 		private final Pattern numberFirst;
 		private final Pattern capacity;
 		private final Pattern label;
 
 		KeywordPatterns(String keyword) {
+			this.word = keyword;
 			String word = Pattern.quote(keyword);
 			String named = "(?:(?:remaining|current|stored|item)\\s+)?" + word + "(?:\\s+(?:left|remaining))?";
 			keywordFirst = Pattern.compile("^" + DECORATION + named + SEPARATOR + UNSIGNED_DECORATION + AMOUNT
