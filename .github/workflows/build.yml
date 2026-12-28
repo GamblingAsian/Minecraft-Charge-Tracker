@@ -28,10 +28,34 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
-  # Pushing a tag such as v1.0.0 publishes a release with the JAR attached.
+  # Starts the real game on a virtual screen and runs ChargeTrackerGameTest.
+  game-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install a virtual screen and software graphics drivers
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      - name: Test the mod in the game
+        run: xvfb-run --auto-servernum ./gradlew runClientGameTest --console=plain
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: game-test-results
+          path: |
+            build/run/clientGameTest/screenshots
+            build/run/clientGameTest/logs
+            build/run/clientGameTest/crash-reports
+
+  # Pushing a tag such as v1.0.0 publishes a release with the JAR attached, but only if both jobs above pass.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, game-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
