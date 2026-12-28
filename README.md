@@ -46,7 +46,7 @@ You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the offici
 | `/chargeinfo set <option> <value>` | Change a setting, see below |
 | `/chargeinfo filter all\|only_listed\|except_listed` | Choose which items are tracked |
 | `/chargeinfo filter add\|remove <item>`, `filter clear` | Edit the list: part of a name, or an ID such as `minecraft:stick` |
-| `/chargeinfo inspect` | Show what the mod can read on the held item |
+| `/chargeinfo inspect` | Show what the mod can read on the held item, with full details in `latest.log` |
 | `/chargeinfo update` | Look for a new version now and install it |
 | `/chargeinfo reload` | Load the config file again after editing it |
 

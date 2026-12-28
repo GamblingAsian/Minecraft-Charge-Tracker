@@ -35,6 +35,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 
 /** The client-side {@code /chargeinfo} command. Nothing here is sent to the server. */
 public final class ChargeInfoCommand {
@@ -194,6 +195,11 @@ public final class ChargeInfoCommand {
 			inspectLine(context, "Lore " + (i + 1), lore.get(i));
 		}
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+		// Server tooltips often use invisible glyphs and custom fonts, so the log gets the exact data.
+		ItemLore rawLore = stack.get(DataComponents.LORE);
+		if (rawLore != null) {
+			rawLore.lines().forEach(line -> ChargeTrackerClient.LOGGER.info("[inspect] raw lore: {}", escape(line.toString())));
+		}
 		inspectLine(context, "Custom data", data == null ? "none" : data.copyTag().toString());
 		inspectLine(context, "Detected", new ChargeDetector(configManager).detect(stack)
 				.map(charge -> charge.reading().current()
@@ -201,6 +207,18 @@ public final class ChargeInfoCommand {
 						+ " (from " + charge.source().label() + ")")
 				.orElse("no reliable charge count"));
 		return 1;
+	}
+
+	private static String escape(String text) {
+		StringBuilder result = new StringBuilder(text.length());
+		for (char c : text.toCharArray()) {
+			if (c >= ' ' && c <= '~') {
+				result.append(c);
+			} else {
+				result.append(String.format("\\u%04X", (int) c));
+			}
+		}
+		return result.toString();
 	}
 
 	private static void inspectLine(CommandContext<FabricClientCommandSource> context, String label, String value) {
