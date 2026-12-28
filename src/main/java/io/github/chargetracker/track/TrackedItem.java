@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * @param secondsLeft estimated seconds of continued use, or {@link #UNKNOWN}
  * @param low        whether the row flashes because the charges are low or empty, or the item is broken
  */
-public record TrackedItem(int slot, ItemStack stack, Component name, DetectedCharge charge, boolean held,
+public record TrackedItem(int slot, ItemStack stack, Component name, DetectedCharge charge,
 		long lastChange, long changedAt, long refillItems, long secondsLeft, boolean low) {
 	public static final long UNKNOWN = -1;
 

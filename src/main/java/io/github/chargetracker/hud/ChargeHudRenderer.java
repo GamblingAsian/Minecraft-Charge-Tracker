@@ -211,10 +211,6 @@ public final class ChargeHudRenderer implements HudElement {
 		if (config.showIcon) {
 			graphics.item(item.stack(), PADDING, y + (rowHeight - ICON_SIZE) / 2);
 		}
-		// In inventory mode, a small mark on the panel edge shows which item is in hand.
-		if (item.held() && config.mode == ChargeTrackerConfig.Mode.INVENTORY) {
-			graphics.fill(1, y, 3, y + rowHeight, color(0xFFFFFF, config.opacity));
-		}
 
 		drawText(graphics, font, item.name(), textX, y, textWidth, config.textSize, color(0xFFFFFF, config.opacity));
 
