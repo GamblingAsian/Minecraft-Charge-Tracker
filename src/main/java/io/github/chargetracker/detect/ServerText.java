@@ -10,15 +10,16 @@ import net.minecraft.network.chat.TextColor;
 
 /** Understands text that servers decorate with resource pack fonts. */
 public final class ServerText {
-	/** Glyphs that Minebounds' tooltip shader turns into a bar. */
-	private static final String BAR_GLYPHS = "\uA96B\uA96D";
-
 	private ServerText() {
 	}
 
 	/** Private use characters, and the rare scripts from U+A000 to U+ABFF that packs reuse for pictures. */
 	public static boolean isGlyph(int codePoint) {
-		return codePoint >= 0xA000 && codePoint <= 0xABFF || Character.getType(codePoint) == Character.PRIVATE_USE;
+		return isPicture(codePoint) || Character.getType(codePoint) == Character.PRIVATE_USE;
+	}
+
+	private static boolean isPicture(int codePoint) {
+		return codePoint >= 0xA000 && codePoint <= 0xABFF;
 	}
 
 	/**
@@ -26,11 +27,13 @@ public final class ServerText {
 	 *
 	 * <p>The server puts it into the text colour, which the pack's shader decodes: blue 165 marks a
 	 * bar, green from 128 to 135 picks its palette, and red is the level from 0 to 255.
+	 * Only the colour tells, because pack updates give the bar's glyph another character. The boxes that
+	 * the same shader draws have a green of 136 or more.
 	 */
 	public static OptionalDouble barLevel(Component line) {
 		return line.<Double>visit((style, text) -> {
 			TextColor color = style.getColor();
-			if (color == null || text.chars().noneMatch(c -> BAR_GLYPHS.indexOf(c) >= 0)) {
+			if (color == null || text.chars().noneMatch(ServerText::isPicture)) {
 				return Optional.empty();
 			}
 			int rgb = color.getValue();
