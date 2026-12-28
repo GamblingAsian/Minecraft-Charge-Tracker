@@ -244,7 +244,7 @@ public final class ItemTrackingManager {
 			UsageEstimator estimator = config.showTimeLeft ? usage.get(slot.name.getString()) : null;
 			long secondsLeft = estimator == null || reading == null ? TrackedItem.UNKNOWN
 					: estimator.secondsLeft(reading.current()).orElse(TrackedItem.UNKNOWN);
-			result.add(new TrackedItem(i, slot.icon, slot.name, slot.charge, i == selectedSlot, slot.lastChange,
+			result.add(new TrackedItem(i, slot.icon, slot.name, slot.charge, slot.lastChange,
 					slot.changedAt, refillItems, secondsLeft,
 					config.lowWarning && (broken || isLow(config, reading))));
 		}
