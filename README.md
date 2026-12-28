@@ -62,6 +62,7 @@ Use `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo 
 | `scale` | 0.5–3 | 1 | `scale` |
 | `text_size` | 0.5–2 | 1 | `textSize` |
 | `opacity` | 0.1–1 (item icons are always opaque) | 0.8 | `opacity` |
+| `background` (dark panel with border) | true, false | false | `showBackground` |
 | `title` | true, false | true | `showTitle` |
 | `bar` | true, false | true | `showBar` |
 | `icon` | true, false | true | `showIcon` |

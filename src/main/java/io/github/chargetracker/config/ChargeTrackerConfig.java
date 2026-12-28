@@ -32,6 +32,8 @@ public final class ChargeTrackerConfig {
 	public float scale = 1.0f;
 	public float textSize = 1.0f;
 	public float opacity = 0.8f;
+	/** The dark panel and its border. */
+	public boolean showBackground = false;
 	public boolean showTitle = true;
 	public boolean showBar = true;
 	public boolean showIcon = true;
@@ -60,6 +62,7 @@ public final class ChargeTrackerConfig {
 		scale = defaults.scale;
 		textSize = defaults.textSize;
 		opacity = defaults.opacity;
+		showBackground = defaults.showBackground;
 		showTitle = defaults.showTitle;
 		showBar = defaults.showBar;
 		showIcon = defaults.showIcon;

@@ -107,8 +107,10 @@ public final class ChargeHudRenderer implements HudElement {
 		graphics.pose().translate(x, y);
 		graphics.pose().scale(config.scale, config.scale);
 
-		graphics.fill(0, 0, width, height, color(BACKGROUND, config.opacity * 0.8f));
-		graphics.outline(0, 0, width, height, color(BORDER, config.opacity));
+		if (config.showBackground) {
+			graphics.fill(0, 0, width, height, color(BACKGROUND, config.opacity * 0.8f));
+			graphics.outline(0, 0, width, height, color(BORDER, config.opacity));
+		}
 
 		int rowY = PADDING;
 		if (config.showTitle) {

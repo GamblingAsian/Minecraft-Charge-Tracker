@@ -117,6 +117,7 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 
 	private void settings() {
 		command("chargeinfo inspect");
+		command("chargeinfo set background true");
 		command("chargeinfo set position bottom_right");
 		command("chargeinfo set percentage true");
 		command("chargeinfo set text_size 0.75");

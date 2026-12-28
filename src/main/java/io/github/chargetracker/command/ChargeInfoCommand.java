@@ -93,6 +93,7 @@ public final class ChargeInfoCommand {
 				.then(integer("offset_x", 0, ChargeTrackerConfig.MAX_OFFSET, (config, value) -> config.offsetX = value))
 				.then(integer("offset_y", 0, ChargeTrackerConfig.MAX_OFFSET, (config, value) -> config.offsetY = value))
 				.then(integer("max_items", 1, ChargeTrackerConfig.MAX_ITEMS, (config, value) -> config.maxItems = value))
+				.then(flag("background", (config, value) -> config.showBackground = value))
 				.then(flag("title", (config, value) -> config.showTitle = value))
 				.then(flag("bar", (config, value) -> config.showBar = value))
 				.then(flag("icon", (config, value) -> config.showIcon = value))
