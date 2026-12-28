@@ -174,6 +174,11 @@ public final class ChargeTextParser {
 	 * Unicode calls many of them letters or digits, so they would otherwise be taken for words.
 	 */
 	public static String normalize(String text) {
+		return fold(text).toLowerCase(Locale.ROOT);
+	}
+
+	/** Like {@link #normalize}, but keeps upper and lower case. */
+	static String fold(String text) {
 		String plain = stripFormatting(text);
 		StringBuilder folded = new StringBuilder(plain.length());
 		plain.codePoints().forEach(c -> {
@@ -184,7 +189,7 @@ public final class ChargeTextParser {
 				folded.appendCodePoint(ServerText.isGlyph(c) ? ' ' : c);
 			}
 		});
-		return Normalizer.normalize(folded, Normalizer.Form.NFKC).replace('⁄', '/').toLowerCase(Locale.ROOT).trim();
+		return Normalizer.normalize(folded, Normalizer.Form.NFKC).replace('⁄', '/').trim();
 	}
 
 	/** Whether the text mentions charges at all, even if no count could be read. */

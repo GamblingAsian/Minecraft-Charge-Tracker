@@ -46,18 +46,19 @@ public final class ChargeDetector {
 			data = NbtChargeReader.read(customData.copyTag());
 		}
 
+		Refill refill = Refill.parse(loreLines(stack)).orElse(null);
 		if (lore.isPresent()) {
 			return Optional.of(new DetectedCharge(
-					withServerLevel(withMaxFrom(lore.get(), data), stack, text), Source.LORE));
+					withServerLevel(withMaxFrom(lore.get(), data), stack, text), Source.LORE, refill));
 		}
 		Optional<ChargeReading> name = text.parseName(stack.getHoverName().getString());
 		if (name.isPresent()) {
-			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME));
+			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME, refill));
 		}
 		if (data.isEmpty()) {
 			logUnreadable(stack, text);
 		}
-		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA));
+		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA, refill));
 	}
 
 	/** Notes lore that mentions charges but could not be read, which is what a bug report needs. */

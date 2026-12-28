@@ -4,8 +4,10 @@ import io.github.chargetracker.config.ChargeTrackerConfig;
 import io.github.chargetracker.config.ChargeTrackerConfig.Position;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeReading;
+import io.github.chargetracker.detect.Refill;
 import io.github.chargetracker.track.ItemTrackingManager;
 import io.github.chargetracker.track.TrackedItem;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.Minecraft;
@@ -32,11 +34,15 @@ public final class ChargeHudRenderer implements HudElement {
 	private static final int HOTBAR_HALF_WIDTH = 91 + 29;
 	private static final int HOTBAR_AREA_HEIGHT = 60;
 	private static final int CHANGE_VISIBLE_TICKS = 30;
+	private static final int WARNING_TICKS = 80;
+	private static final int BLINK_TICKS = 6;
 
 	private static final int BACKGROUND = 0x101018;
 	private static final int BORDER = 0x5B3FA8;
 	private static final int TITLE = 0xC9A6FF;
 	private static final int LABEL = 0xAAAAAA;
+	private static final int DETAIL = 0xC5E7FF;
+	private static final int WARNING = 0xA0D01818;
 	private static final int BAR_BACKGROUND = 0x303038;
 
 	private final ConfigManager configManager;
@@ -72,8 +78,6 @@ public final class ChargeHudRenderer implements HudElement {
 		float textSize = config.textSize;
 		int lineHeight = (int) Math.ceil(font.lineHeight * textSize);
 		int iconWidth = config.showIcon ? ICON_SIZE + ICON_GAP : 0;
-		int rowHeight = lineHeight * 2 + LINE_GAP + (config.showBar ? LINE_GAP + BAR_HEIGHT : 0);
-		rowHeight = Math.max(rowHeight, config.showIcon ? ICON_SIZE : 0);
 		int titleHeight = config.showTitle ? lineHeight + ROW_GAP : 0;
 
 		boolean right = config.position == Position.TOP_RIGHT || config.position == Position.BOTTOM_RIGHT;
@@ -89,6 +93,9 @@ public final class ChargeHudRenderer implements HudElement {
 			textWidth = Math.max(textWidth, scaledWidth(font, item.name(), textSize));
 			textWidth = Math.max(textWidth, scaledWidth(font, chargeText(item, config), textSize)
 					+ scaledWidth(font, Component.literal(" +999"), textSize));
+			for (Detail detail : details(item)) {
+				textWidth = Math.max(textWidth, scaledWidth(font, detail.text(), textSize));
+			}
 		}
 		textWidth = Math.min(textWidth, Math.round(MAX_TEXT_WIDTH * Math.max(1.0f, textSize)));
 		int contentWidth = iconWidth + textWidth;
@@ -105,11 +112,20 @@ public final class ChargeHudRenderer implements HudElement {
 
 		// Show as many rows as fit on the screen, keeping one line free for "+N more".
 		float availableHeight = (graphics.guiHeight() - offsetY - 4) / config.scale - PADDING * 2 - titleHeight;
-		int limit = Math.clamp((int) ((availableHeight - lineHeight) / (rowHeight + ROW_GAP)), 1, config.maxItems);
-		List<TrackedItem> visible = items.subList(0, Math.min(items.size(), limit));
+		int count = 0;
+		int rowsHeight = 0;
+		while (count < Math.min(items.size(), config.maxItems)) {
+			int next = rowsHeight + rowHeight(items.get(count), config, lineHeight) + ROW_GAP;
+			if (count > 0 && next > availableHeight - lineHeight) {
+				break;
+			}
+			rowsHeight = next;
+			count++;
+		}
+		List<TrackedItem> visible = items.subList(0, count);
 		int hiddenCount = items.size() - visible.size();
 
-		int height = PADDING * 2 + titleHeight + visible.size() * (rowHeight + ROW_GAP) - ROW_GAP
+		int height = PADDING * 2 + titleHeight + rowsHeight - ROW_GAP
 				+ (hiddenCount > 0 ? ROW_GAP + lineHeight : 0);
 
 		float y = bottom ? graphics.guiHeight() - offsetY - height * config.scale : offsetY;
@@ -132,6 +148,7 @@ public final class ChargeHudRenderer implements HudElement {
 			rowY += titleHeight;
 		}
 		for (TrackedItem item : visible) {
+			int rowHeight = rowHeight(item, config, lineHeight);
 			drawRow(graphics, font, item, config, rowY, rowHeight, lineHeight, iconWidth, contentWidth - iconWidth);
 			rowY += rowHeight + ROW_GAP;
 		}
@@ -143,11 +160,48 @@ public final class ChargeHudRenderer implements HudElement {
 		return new Bounds(x, y, width * config.scale, height * config.scale);
 	}
 
+	/** An extra line below the charge count. */
+	private record Detail(Component text, int rgb) {
+	}
+
+	private static List<Detail> details(TrackedItem item) {
+		List<Detail> details = new ArrayList<>(2);
+		if (item.secondsLeft() != TrackedItem.UNKNOWN && item.reading().current() > 0) {
+			long minutes = item.secondsLeft() / 60;
+			Component text = minutes < 1 ? Component.translatable("chargetracker.hud.time_short")
+					: minutes < 60 ? Component.translatable("chargetracker.hud.time_minutes", minutes)
+					: Component.translatable("chargetracker.hud.time_hours", minutes / 60, minutes % 60);
+			details.add(new Detail(text, DETAIL));
+		}
+		Refill refill = item.charge().refill();
+		if (item.refillItems() != TrackedItem.UNKNOWN && refill != null) {
+			long charges = refill.chargesFor(item.refillItems());
+			details.add(charges > 0
+					? new Detail(Component.translatable("chargetracker.hud.refill", refill.itemName(), item.refillItems(),
+							charges), DETAIL)
+					: new Detail(Component.translatable("chargetracker.hud.refill_none", refill.itemName(),
+							item.refillItems()), LABEL));
+		}
+		return details;
+	}
+
+	private static int rowHeight(TrackedItem item, ChargeTrackerConfig config, int lineHeight) {
+		int height = lineHeight * 2 + LINE_GAP + details(item).size() * (lineHeight + LINE_GAP)
+				+ (config.showBar && item.reading().hasLevel() ? LINE_GAP + BAR_HEIGHT : 0);
+		return Math.max(height, config.showIcon ? ICON_SIZE : 0);
+	}
+
 	private void drawRow(GuiGraphicsExtractor graphics, Font font, TrackedItem item, ChargeTrackerConfig config,
 			int y, int rowHeight, int lineHeight, int iconWidth, int textWidth) {
 		ChargeReading reading = item.reading();
 		int levelColor = color(ChargeLevel.of(reading).rgb(), config.opacity);
 		int textX = PADDING + iconWidth;
+
+		// Blinks for a few seconds after the charges became low or empty.
+		long sinceWarning = tracker.ticks() - item.warnedAt();
+		if (sinceWarning < WARNING_TICKS && sinceWarning / BLINK_TICKS % 2 == 0) {
+			graphics.fill(PADDING - 2, y - 2, textX + textWidth + 2, y + rowHeight + 2, WARNING);
+		}
 
 		if (config.showIcon) {
 			graphics.item(item.stack(), PADDING, y + (rowHeight - ICON_SIZE) / 2);
@@ -169,15 +223,22 @@ public final class ChargeHudRenderer implements HudElement {
 					color(item.lastChange() > 0 ? 0x55FF55 : 0xFF5555, config.opacity));
 		}
 
+		int nextY = chargeY + lineHeight + LINE_GAP;
 		// Without a known level there is nothing truthful to draw, so the bar is left out.
 		if (config.showBar && reading.hasLevel()) {
-			int barY = chargeY + lineHeight + LINE_GAP;
+			int barY = nextY;
+			nextY += BAR_HEIGHT + LINE_GAP;
 			graphics.fill(textX, barY, textX + textWidth, barY + BAR_HEIGHT, color(BAR_BACKGROUND, config.opacity));
 			int filled = (int) Math.round((textWidth - 2) * reading.level());
 			if (reading.current() > 0) {
 				filled = Math.max(1, filled);
 			}
 			graphics.fill(textX + 1, barY + 1, textX + 1 + filled, barY + BAR_HEIGHT - 1, levelColor);
+		}
+		for (Detail detail : details(item)) {
+			drawText(graphics, font, detail.text(), textX, nextY, textWidth, config.textSize,
+					color(detail.rgb(), config.opacity));
+			nextY += lineHeight + LINE_GAP;
 		}
 	}
 

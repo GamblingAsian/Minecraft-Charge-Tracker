@@ -5,8 +5,10 @@ import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeDetector;
 import io.github.chargetracker.hud.ChargeHudRenderer;
 import io.github.chargetracker.hud.MoveHudScreen;
+import io.github.chargetracker.hud.SettingsScreen;
 import io.github.chargetracker.track.ItemTrackingManager;
 import io.github.chargetracker.update.UpdateManager;
+import java.util.function.Supplier;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,7 +16,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +31,8 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 
 	private static ItemTrackingManager tracker;
 	private static ConfigManager configManager;
-	private boolean openMoveScreen;
+	private static ChargeHudRenderer renderer;
+	private Supplier<Screen> nextScreen;
 
 	@Override
 	public void onInitializeClient() {
@@ -35,18 +42,19 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 		tracker = new ItemTrackingManager(configManager, new ChargeDetector(configManager));
 		// Anything that changes the config, commands included, makes the tracker re-read every item.
 		configManager.addListener(tracker::invalidate);
+		tracker.setWarningListener(ChargeTrackerClient::playWarning);
 
 		UpdateManager updates = new UpdateManager(configManager);
 
-		ChargeHudRenderer renderer = new ChargeHudRenderer(configManager, tracker);
+		renderer = new ChargeHudRenderer(configManager, tracker);
 
 		ClientTickEvents.END_CLIENT_TICK.register(tracker::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// The chat closes itself after running a command, so the screen has to open a moment later.
-			if (openMoveScreen && client.player != null) {
-				client.gui.setScreen(new MoveHudScreen(configManager, tracker, renderer));
+			if (nextScreen != null && client.player != null) {
+				client.gui.setScreen(nextScreen.get());
 			}
-			openMoveScreen = false;
+			nextScreen = null;
 		});
 		ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> client.execute(() -> {
 			tracker.clear();
@@ -59,9 +67,25 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 				Identifier.fromNamespaceAndPath(MOD_ID, "charge_hud"), renderer);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-				new ChargeInfoCommand(configManager, tracker, updates, () -> openMoveScreen = true).register(dispatcher));
+				new ChargeInfoCommand(configManager, tracker, updates, () -> nextScreen = ChargeTrackerClient::moveScreen,
+						() -> nextScreen = () -> settingsScreen(null)).register(dispatcher));
 
 		updates.start();
+	}
+
+	private static void playWarning(boolean empty) {
+		if (configManager.get().warningSound) {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+					empty ? SoundEvents.NOTE_BLOCK_BASS : SoundEvents.NOTE_BLOCK_PLING, empty ? 0.6f : 0.9f, 1.0f));
+		}
+	}
+
+	private static Screen moveScreen() {
+		return new MoveHudScreen(configManager, tracker, renderer);
+	}
+
+	public static Screen settingsScreen(Screen parent) {
+		return new SettingsScreen(parent, configManager, ChargeTrackerClient::moveScreen);
 	}
 
 	public static ItemTrackingManager tracker() {

@@ -10,6 +10,10 @@ small HUD. It is made for servers with custom items, where charges are written i
 - Current charges, capacity, colour-coded bar, item icon and optional percentage
 - Held item mode and inventory mode (hotbar, inventory, armour and offhand)
 - Updates within one tick when charges change, and briefly shows the difference (`-1`, `+5`)
+- Warns with a sound and a blinking row when an item gets low or runs out
+- Counts the refill items you carry and the charges they are worth
+- Estimates how long the charges last at your recent pace
+- Settings screen, also available from [Mod Menu](https://modrinth.com/mod/modmenu)
 - Four screen corners, scale, text size, opacity, item filters; settings are saved
 - Never guesses: when the charge count is missing or contradictory, nothing is shown
 - Updates itself from this repository's releases (can be turned off)
@@ -44,6 +48,7 @@ You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the offici
 | `/chargeinfo toggle` | Turn the HUD on or off |
 | `/chargeinfo mode [held\|inventory]` | Switch mode, or choose one |
 | `/chargeinfo move` | Drag the HUD with the mouse. Press Esc when done |
+| `/chargeinfo settings` | Open the settings screen |
 | `/chargeinfo reset` | Reset the HUD settings. Filters, detection rules and the update setting are kept |
 | `/chargeinfo set <option> <value>` | Change a setting, see below |
 | `/chargeinfo filter all\|only_listed\|except_listed` | Choose which items are tracked |
@@ -54,7 +59,7 @@ You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the offici
 
 ## Configuration
 
-Use `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo reload`.
+Use `/chargeinfo settings`, `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo reload`.
 
 | Option | Values | Default | JSON key |
 | --- | --- | --- | --- |
@@ -70,6 +75,11 @@ Use `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo 
 | `percentage` | true, false | false | `showPercentage` |
 | `zero_charges` | true, false | true | `showZeroCharges` |
 | `max_items` | 1–41 | 8 | `maxItems` |
+| `refill` | true, false | true | `showRefill` |
+| `time_left` | true, false | true | `showTimeLeft` |
+| `low_warning` | true, false | true | `lowWarning` |
+| `warn_percent` | 1–50 | 10 | `warnPercent` |
+| `warning_sound` | true, false | true | `warningSound` |
 | `auto_update` | `install`, `notify`, `off` | `install` | `autoUpdate` (upper case) |
 
 Two more settings exist only in the file: `chargeKeywords` (words that mean "charges", default `charges`,
@@ -98,6 +108,11 @@ Each source is tried in this order:
 
 The whole line has to be a charge statement. `Restores 5 charges`, `Charge: 50%` and `Charges: 1.5k` are
 ignored, and so are items whose lines disagree with each other. Vanilla durability is not treated as charges.
+
+**Refill items** are read from lore such as `Use 1 Mystic Ash to Gain 50 Charges`, then counted by name in your
+inventory. Items in bags or chests are not counted. **Time left** appears after a few uses and means time of
+continued use: breaks of more than ten seconds are left out. **Low warnings** need a capacity or a bar level;
+without one, only the warning for an empty item works.
 
 Once per tick the mod checks whether an item or its text was replaced, which is a cheap reference comparison.
 Only changed items are parsed. Drawing uses a finished snapshot and never reads the inventory.

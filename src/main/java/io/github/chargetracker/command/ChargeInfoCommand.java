@@ -45,13 +45,15 @@ public final class ChargeInfoCommand {
 	private final ItemTrackingManager tracker;
 	private final UpdateManager updates;
 	private final Runnable openMoveScreen;
+	private final Runnable openSettings;
 
 	public ChargeInfoCommand(ConfigManager configManager, ItemTrackingManager tracker, UpdateManager updates,
-			Runnable openMoveScreen) {
+			Runnable openMoveScreen, Runnable openSettings) {
 		this.configManager = configManager;
 		this.tracker = tracker;
 		this.updates = updates;
 		this.openMoveScreen = openMoveScreen;
+		this.openSettings = openSettings;
 	}
 
 	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
@@ -63,6 +65,10 @@ public final class ChargeInfoCommand {
 						.then(literal("inventory").executes(context -> setMode(context, Mode.INVENTORY))))
 				.then(literal("move").executes(context -> {
 					openMoveScreen.run();
+					return 1;
+				}))
+				.then(literal("settings").executes(context -> {
+					openSettings.run();
 					return 1;
 				}))
 				.then(literal("reset").executes(this::reset))
@@ -100,6 +106,12 @@ public final class ChargeInfoCommand {
 				.then(integer("offset_x", 0, ChargeTrackerConfig.MAX_OFFSET, (config, value) -> config.offsetX = value))
 				.then(integer("offset_y", 0, ChargeTrackerConfig.MAX_OFFSET, (config, value) -> config.offsetY = value))
 				.then(integer("max_items", 1, ChargeTrackerConfig.MAX_ITEMS, (config, value) -> config.maxItems = value))
+				.then(flag("refill", (config, value) -> config.showRefill = value))
+				.then(flag("time_left", (config, value) -> config.showTimeLeft = value))
+				.then(flag("low_warning", (config, value) -> config.lowWarning = value))
+				.then(flag("warning_sound", (config, value) -> config.warningSound = value))
+				.then(integer("warn_percent", 1, ChargeTrackerConfig.MAX_WARN_PERCENT,
+						(config, value) -> config.warnPercent = value))
 				.then(flag("background", (config, value) -> config.showBackground = value))
 				.then(flag("title", (config, value) -> config.showTitle = value))
 				.then(flag("bar", (config, value) -> config.showBar = value))

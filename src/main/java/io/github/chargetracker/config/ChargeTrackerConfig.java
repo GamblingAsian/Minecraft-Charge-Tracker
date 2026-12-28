@@ -13,6 +13,7 @@ public final class ChargeTrackerConfig {
 	public static final float MIN_OPACITY = 0.1f;
 	public static final int MAX_OFFSET = 4000;
 	public static final int MAX_ITEMS = 41;
+	public static final int MAX_WARN_PERCENT = 50;
 
 	public enum Mode { HELD, INVENTORY }
 
@@ -41,7 +42,12 @@ public final class ChargeTrackerConfig {
 	public boolean showIcon = true;
 	public boolean showPercentage = false;
 	public boolean showZeroCharges = true;
+	public boolean showRefill = true;
+	public boolean showTimeLeft = true;
 	public int maxItems = 8;
+	public boolean lowWarning = true;
+	public int warnPercent = 10;
+	public boolean warningSound = true;
 
 	// Which items to track
 	public FilterMode filterMode = FilterMode.ALL;
@@ -82,7 +88,12 @@ public final class ChargeTrackerConfig {
 		showIcon = defaults.showIcon;
 		showPercentage = defaults.showPercentage;
 		showZeroCharges = defaults.showZeroCharges;
+		showRefill = defaults.showRefill;
+		showTimeLeft = defaults.showTimeLeft;
 		maxItems = defaults.maxItems;
+		lowWarning = defaults.lowWarning;
+		warnPercent = defaults.warnPercent;
+		warningSound = defaults.warningSound;
 	}
 
 	/** Repairs missing or out-of-range values, for example after a manual edit of the file. */
@@ -98,6 +109,7 @@ public final class ChargeTrackerConfig {
 		textSize = clamp(textSize, MIN_TEXT_SIZE, MAX_TEXT_SIZE, defaults.textSize);
 		opacity = clamp(opacity, MIN_OPACITY, 1.0f, defaults.opacity);
 		maxItems = Math.clamp(maxItems, 1, MAX_ITEMS);
+		warnPercent = Math.clamp(warnPercent, 1, MAX_WARN_PERCENT);
 		filterItems = clean(filterItems, defaults.filterItems);
 		chargeKeywords = clean(chargeKeywords, defaults.chargeKeywords);
 		customPatterns = clean(customPatterns, defaults.customPatterns);

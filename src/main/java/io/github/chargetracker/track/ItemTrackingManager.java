@@ -5,11 +5,16 @@ import io.github.chargetracker.config.ChargeTrackerConfig.FilterMode;
 import io.github.chargetracker.config.ChargeTrackerConfig.Mode;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeDetector;
+import io.github.chargetracker.detect.ChargeReading;
 import io.github.chargetracker.detect.ChargeTextParser;
 import io.github.chargetracker.detect.DetectedCharge;
+import io.github.chargetracker.detect.Refill;
 import io.github.chargetracker.detect.ServerText;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
@@ -28,6 +33,9 @@ import net.minecraft.world.item.ItemStack;
 public final class ItemTrackingManager {
 	private final ConfigManager configManager;
 	private final ChargeDetector detector;
+	private final ItemCounter counter = new ItemCounter();
+	private final Map<String, UsageEstimator> usage = new HashMap<>();
+	private Consumer<Boolean> warningListener = empty -> { };
 	private Slot[] slots = new Slot[0];
 	private List<TrackedItem> items = List.of();
 	private int selectedSlot = -1;
@@ -37,6 +45,11 @@ public final class ItemTrackingManager {
 	public ItemTrackingManager(ConfigManager configManager, ChargeDetector detector) {
 		this.configManager = configManager;
 		this.detector = detector;
+	}
+
+	/** Called with false when an item gets low on charges, and with true when it is empty. */
+	public void setWarningListener(Consumer<Boolean> listener) {
+		warningListener = listener;
 	}
 
 	/** Immutable snapshot for the renderer and the commands. */
@@ -53,6 +66,8 @@ public final class ItemTrackingManager {
 		slots = new Slot[0];
 		items = List.of();
 		selectedSlot = -1;
+		counter.clear();
+		usage.clear();
 		dirty = true;
 	}
 
@@ -112,6 +127,9 @@ public final class ItemTrackingManager {
 			}
 		}
 
+		if (configManager.get().showRefill && counter.update(inventory)) {
+			dirty = true;
+		}
 		if (dirty) {
 			items = buildSnapshot();
 			dirty = false;
@@ -140,12 +158,33 @@ public final class ItemTrackingManager {
 				&& before.source() == slot.charge.source() && nameBefore.getString().equals(slot.name.getString());
 		if (!sameItem) {
 			slot.lastChange = 0;
+			slot.warnedAt = TrackedItem.NEVER;
 		} else if (before.reading().current() != slot.charge.reading().current()) {
 			slot.lastChange = slot.charge.reading().current() - before.reading().current();
 			slot.changedAt = ticks;
+			if (slot.lastChange < 0) {
+				usage.computeIfAbsent(slot.name.getString(), name -> new UsageEstimator())
+						.record(ticks, -slot.lastChange);
+				warnIfLow(slot, before.reading());
+			} else {
+				slot.warnedAt = TrackedItem.NEVER;
+			}
 		}
 		if (before != null || slot.charge != null) {
 			dirty = true;
+		}
+	}
+
+	/** Warns once when the level is crossed, not on every use below it. */
+	private void warnIfLow(Slot slot, ChargeReading before) {
+		ChargeTrackerConfig config = configManager.get();
+		ChargeReading now = slot.charge.reading();
+		double limit = config.warnPercent / 100.0;
+		boolean empty = now.current() == 0;
+		boolean becameLow = now.hasLevel() && before.hasLevel() && now.level() <= limit && before.level() > limit;
+		if (config.lowWarning && (empty || becameLow) && passesFilter(config, slot)) {
+			slot.warnedAt = ticks;
+			warningListener.accept(empty);
 		}
 	}
 
@@ -163,8 +202,13 @@ public final class ItemTrackingManager {
 			if (!passesFilter(config, slot)) {
 				continue;
 			}
+			Refill refill = slot.charge.refill();
+			long refillItems = config.showRefill && refill != null ? counter.count(refill.key()) : TrackedItem.UNKNOWN;
+			UsageEstimator estimator = config.showTimeLeft ? usage.get(slot.name.getString()) : null;
+			long secondsLeft = estimator == null ? TrackedItem.UNKNOWN
+					: estimator.secondsLeft(slot.charge.reading().current()).orElse(TrackedItem.UNKNOWN);
 			result.add(new TrackedItem(i, slot.icon, slot.name, slot.charge, i == selectedSlot, slot.lastChange,
-					slot.changedAt));
+					slot.changedAt, refillItems, secondsLeft, slot.warnedAt));
 		}
 		return List.copyOf(result);
 	}
@@ -195,6 +239,7 @@ public final class ItemTrackingManager {
 		private long lastChange;
 		private long changedAt;
 		private long seenAt = -1;
+		private long warnedAt = TrackedItem.NEVER;
 
 		boolean isCurrent(ItemStack other) {
 			return stack == other

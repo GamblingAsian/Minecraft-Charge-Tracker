@@ -1,11 +1,14 @@
 package io.github.chargetracker.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.terraformersmc.modmenu.api.ModMenuApi;
 import io.github.chargetracker.ChargeTrackerClient;
 import io.github.chargetracker.config.ChargeTrackerConfig;
 import io.github.chargetracker.config.ChargeTrackerConfig.Mode;
+import io.github.chargetracker.config.ChargeTrackerModMenu;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.hud.MoveHudScreen;
+import io.github.chargetracker.hud.SettingsScreen;
 import io.github.chargetracker.track.TrackedItem;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -36,6 +39,8 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 			inventory();
 			settings();
 			move();
+			refillAndWarning();
+			settingsScreen();
 		}
 		expect("cleared after disconnect", "");
 
@@ -191,6 +196,101 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 		command("chargeinfo set position top_left");
 		check("corner command after dragging", config().offsetX == 4 && !config().customPosition);
 		command("chargeinfo mode inventory");
+	}
+
+	private void refillAndWarning() {
+		command("chargeinfo mode held");
+		select(1);
+		minebounds(899, "2E");
+		check("no refill items yet", tracked().getFirst().refillItems() == 0);
+		server("item replace entity @a hotbar.5 with glowstone_dust[custom_name=\"\uA8F4 Mystic Ash\"] 12");
+		server("item replace entity @a inventory.9 with glowstone_dust[custom_name=\"Trainer's Ash\"] 5");
+		settle();
+		check("counts only the right ash", tracked().getFirst().refillItems() == 12);
+
+		// Nine uses, 1.5 seconds apart, one charge each.
+		int charges = 500;
+		for (int i = 0; i < 9; i++) {
+			minebounds(--charges, "1A");
+			context.waitTicks(27);
+		}
+		long seconds = tracked().getFirst().secondsLeft();
+		check("time left is plausible: " + seconds, seconds > 491 && seconds < 1100);
+		check("no warning above the limit", tracked().getFirst().warnedAt() == TrackedItem.NEVER);
+		screenshot("details");
+
+		minebounds(--charges, "19");
+		check("warns when crossing 10%", tracked().getFirst().warnedAt() != TrackedItem.NEVER);
+		long warnedAt = tracked().getFirst().warnedAt();
+		context.waitFor(client -> (ChargeTrackerClient.tracker().ticks() - warnedAt) % 12 == 1);
+		screenshot("warning");
+		minebounds(--charges, "19");
+		check("warns only once", tracked().getFirst().warnedAt() == warnedAt);
+		minebounds(charges + 50, "1D");
+		check("refill ends the warning", tracked().getFirst().warnedAt() == TrackedItem.NEVER);
+		minebounds(0, "00");
+		check("warns when empty", tracked().getFirst().warnedAt() != TrackedItem.NEVER);
+
+		server("item replace entity @a hotbar.5 with air");
+		server("item replace entity @a inventory.9 with air");
+		give("hotbar.1", "trident", "Splashdown Staff", "Charges: 0/999");
+		select(0);
+	}
+
+	private void settingsScreen() {
+		command("chargeinfo settings");
+		context.waitForScreen(SettingsScreen.class);
+		screenshot("settings");
+		context.getInput().setCursorPos(427, 300);
+		context.getInput().scroll(-20);
+		context.waitTicks(2);
+		screenshot("settings-bottom");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitForScreen(null);
+
+		command("chargeinfo settings");
+		context.waitForScreen(SettingsScreen.class);
+		// Positions as in the "settings" screenshot. The buttons are in a scrolling list, which clickScreenButton skips.
+		click(586, 365);
+		check("button changes a setting", !config().showZeroCharges);
+		click(586, 365);
+		check("button changes it back", config().showZeroCharges);
+		click(700, 265);
+		float scale = config().scale;
+		check("slider changes the size: " + scale, scale > 1.5f);
+		screenshot("settings-slider");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitForScreen(null);
+		check("slider value saved", savedScale() == scale);
+		command("chargeinfo set scale 1.0");
+
+		command("chargeinfo settings");
+		context.waitForScreen(SettingsScreen.class);
+		click(265, 93);
+		context.waitForScreen(MoveHudScreen.class);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitForScreen(null);
+
+		context.setScreen(() -> FabricLoader.getInstance().getEntrypoints("modmenu", ModMenuApi.class).stream()
+				.filter(ChargeTrackerModMenu.class::isInstance).findFirst().orElseThrow()
+				.getModConfigScreenFactory().create(null));
+		context.waitForScreen(SettingsScreen.class);
+		context.setScreen(() -> null);
+		check("settings survive opening the screens", config().scale == 1.0f && config().warnPercent == 10);
+		command("chargeinfo mode inventory");
+	}
+
+	private static float savedScale() {
+		ConfigManager saved = new ConfigManager(FabricLoader.getInstance().getConfigDir().resolve("chargetracker.json"));
+		saved.load();
+		return saved.get().scale;
+	}
+
+	private void click(double x, double y) {
+		context.getInput().setCursorPos(x, y);
+		context.waitTick();
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
 	}
 
 	private static ChargeTrackerConfig config() {

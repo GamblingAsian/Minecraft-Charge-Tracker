@@ -1,7 +1,12 @@
 package io.github.chargetracker.detect;
 
-/** A charge count together with the place on the item it was read from. */
-public record DetectedCharge(ChargeReading reading, Source source) {
+/**
+ * What was found on an item.
+ *
+ * @param source the place on the item the count was read from
+ * @param refill how the item is recharged, or null when it does not say
+ */
+public record DetectedCharge(ChargeReading reading, Source source, Refill refill) {
 	public enum Source {
 		LORE("lore"),
 		NAME("item name"),

@@ -120,6 +120,7 @@ public final class MoveHudScreen extends Screen {
 	/** Something to drag when no charge item is being tracked. */
 	private static TrackedItem example() {
 		return new TrackedItem(0, new ItemStack(Items.BLAZE_ROD), Component.translatable("chargetracker.move.example"),
-				new DetectedCharge(new ChargeReading(75, 100), DetectedCharge.Source.LORE), false, 0, 0);
+				new DetectedCharge(new ChargeReading(75, 100), DetectedCharge.Source.LORE, null), false, 0, 0,
+				TrackedItem.UNKNOWN, TrackedItem.UNKNOWN, TrackedItem.NEVER);
 	}
 }

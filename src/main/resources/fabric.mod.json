@@ -8,7 +8,8 @@
   "icon": "assets/chargetracker/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["io.github.chargetracker.ChargeTrackerClient"]
+    "client": ["io.github.chargetracker.ChargeTrackerClient"],
+    "modmenu": ["io.github.chargetracker.config.ChargeTrackerModMenu"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
