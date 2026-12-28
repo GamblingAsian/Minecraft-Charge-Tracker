@@ -7,6 +7,7 @@ import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeDetector;
 import io.github.chargetracker.detect.ChargeTextParser;
 import io.github.chargetracker.detect.DetectedCharge;
+import io.github.chargetracker.detect.ServerText;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -132,7 +133,7 @@ public final class ItemTrackingManager {
 		slot.remember(stack);
 		slot.seenAt = ticks;
 		slot.charge = detector.detect(stack).orElse(null);
-		slot.name = slot.charge == null ? null : stack.getHoverName();
+		slot.name = slot.charge == null ? null : ServerText.plainName(stack.getHoverName());
 		slot.icon = slot.charge == null ? ItemStack.EMPTY : stack.copy();
 
 		boolean sameItem = before != null && slot.charge != null && continuous && !moving

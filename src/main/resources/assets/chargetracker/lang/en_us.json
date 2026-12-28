@@ -1,6 +1,7 @@
 {
   "chargetracker.hud.title": "ITEM CHARGE TRACKER",
   "chargetracker.hud.charges": "Charges: %s",
+  "chargetracker.hud.charges_percent": "Charges: %s (%s%%)",
   "chargetracker.hud.charges_max": "Charges: %s / %s",
   "chargetracker.hud.charges_max_percent": "Charges: %s / %s (%s%%)",
   "chargetracker.hud.more": "+%s more",

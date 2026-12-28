@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -46,7 +47,8 @@ public final class ChargeDetector {
 		}
 
 		if (lore.isPresent()) {
-			return Optional.of(new DetectedCharge(withMaxFrom(lore.get(), data), Source.LORE));
+			return Optional.of(new DetectedCharge(
+					withServerLevel(withMaxFrom(lore.get(), data), stack, text), Source.LORE));
 		}
 		Optional<ChargeReading> name = text.parseName(stack.getHoverName().getString());
 		if (name.isPresent()) {
@@ -88,6 +90,20 @@ public final class ChargeDetector {
 	private static ChargeReading withMaxFrom(ChargeReading reading, Optional<ChargeReading> data) {
 		if (!reading.hasMax() && data.isPresent() && data.get().current() == reading.current()) {
 			return data.get();
+		}
+		return reading;
+	}
+
+	/** Without a stated capacity, uses the bar that the server draws on the charge line, if there is one. */
+	private static ChargeReading withServerLevel(ChargeReading reading, ItemStack stack, ChargeTextParser text) {
+		if (reading.hasLevel()) {
+			return reading;
+		}
+		for (Component line : stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines()) {
+			OptionalDouble level = ServerText.barLevel(line);
+			if (level.isPresent() && text.parseLines(List.of(line.getString())).equals(Optional.of(reading))) {
+				return reading.withLevel(level.getAsDouble());
+			}
 		}
 		return reading;
 	}

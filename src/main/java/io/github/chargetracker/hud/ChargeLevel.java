@@ -8,7 +8,7 @@ public enum ChargeLevel {
 	MEDIUM(0xFFFF55),
 	LOW(0xFF5555),
 	EMPTY(0x888888),
-	/** The capacity is unknown, so no level can be given. */
+	/** Neither a capacity nor a bar is known, so no level can be given. */
 	UNKNOWN(0xFFFFFF);
 
 	private final int rgb;
@@ -25,7 +25,7 @@ public enum ChargeLevel {
 		if (reading.current() == 0) {
 			return EMPTY;
 		}
-		if (!reading.hasMax()) {
+		if (!reading.hasLevel()) {
 			return UNKNOWN;
 		}
 		int percent = reading.percent();

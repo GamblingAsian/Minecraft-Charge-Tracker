@@ -68,7 +68,7 @@ class ChargeTextParserTest {
 		String bar = " \uE154\uA96B\uE155\uA96D\uA8D3";
 		assertEquals(reading(charges, NONE), lines("26 \uA8F4 STRENGTH", "",
 				"Use 1 Trainer's Ash to Gain " + gained + " Charges", "24 RANGE", "1.6s COOLDOWN",
-				durability + " DURABILITY" + bar, charges + " CHARGES" + bar, "REQ. \uA8F4 LV 15",
+				durability + " DURABILITY" + bar, charges + "\uE114ᴄʜᴀʀɢᴇꜱ\uE116\uE115\uE113\uA96B\uE101", "REQ. \uA8F4 LV 15",
 				"COLLECTOR: \uA425 1.000"));
 	}
 

@@ -170,21 +170,20 @@ public final class ChargeTextParser {
 	/**
 	 * Removes colour codes, folds stylised letters (small caps, full width) to ASCII and lower-cases.
 	 *
-	 * <p>Server resource packs draw icons and bars with rare characters from U+A000 to U+ABFF. Unicode
-	 * calls many of them letters or digits, so they are blanked here to not be taken for words.
+	 * <p>Resource pack glyphs count as spaces. Servers use them for icons, bars and invisible gaps, and
+	 * Unicode calls many of them letters or digits, so they would otherwise be taken for words.
 	 */
 	public static String normalize(String text) {
 		String plain = stripFormatting(text);
 		StringBuilder folded = new StringBuilder(plain.length());
-		for (int i = 0; i < plain.length(); i++) {
-			char c = plain.charAt(i);
+		plain.codePoints().forEach(c -> {
 			int smallCap = SMALL_CAPS.indexOf(c);
 			if (smallCap >= 0) {
 				folded.append(SMALL_CAPS_LATIN.charAt(smallCap));
 			} else {
-				folded.append(c >= '\uA000' && c <= '\uABFF' ? ' ' : c);
+				folded.appendCodePoint(ServerText.isGlyph(c) ? ' ' : c);
 			}
-		}
+		});
 		return Normalizer.normalize(folded, Normalizer.Form.NFKC).replace('⁄', '/').toLowerCase(Locale.ROOT).trim();
 	}
 

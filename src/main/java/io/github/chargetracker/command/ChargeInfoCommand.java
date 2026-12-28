@@ -139,9 +139,8 @@ public final class ChargeInfoCommand {
 		feedback(context, Component.translatable("chargetracker.command.refreshed", items.size()));
 		for (TrackedItem item : items) {
 			ChargeReading reading = item.reading();
-			String count = reading.hasMax()
-					? reading.current() + " / " + reading.max() + " (" + reading.percent() + "%)"
-					: Long.toString(reading.current());
+			String count = reading.current() + (reading.hasMax() ? " / " + reading.max() : "")
+					+ (reading.hasLevel() ? " (" + reading.percent() + "%)" : "");
 			context.getSource().sendFeedback(Component.literal(" - ").append(item.name()).append(": ")
 					.append(Component.literal(count).withColor(ChargeLevel.of(reading).rgb())));
 		}
@@ -204,6 +203,7 @@ public final class ChargeInfoCommand {
 		inspectLine(context, "Detected", new ChargeDetector(configManager).detect(stack)
 				.map(charge -> charge.reading().current()
 						+ (charge.reading().hasMax() ? " / " + charge.reading().max() : ", maximum unknown")
+						+ (charge.reading().hasLevel() ? ", " + charge.reading().percent() + "%" : "")
 						+ " (from " + charge.source().label() + ")")
 				.orElse("no reliable charge count"));
 		return 1;

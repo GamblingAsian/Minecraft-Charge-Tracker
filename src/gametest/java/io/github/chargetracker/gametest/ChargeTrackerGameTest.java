@@ -73,9 +73,13 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 
 		select(1);
 		expect("switched item", "Splashdown Staff=899/999");
-		give("hotbar.1", "paper", "Splashdown Staff", "899 CHARGES \uE154\uA96B\uE155");
-		settle();
-		expect("server glyphs", "Splashdown Staff=899");
+		minebounds(899, "2E");
+		expect("server format", "Splashdown Staff=899");
+		check("server bar level", tracked().getFirst().reading().percent() == 18);
+		context.takeScreenshot("server-format");
+		minebounds(0, "00");
+		check("empty server bar", tracked().getFirst().reading().percent() == 0
+				&& tracked().getFirst().reading().hasLevel());
 		give("hotbar.1", "trident", "Splashdown Staff", "Charges: 899/999");
 		select(3);
 		expect("durability is not a charge", "");
@@ -139,6 +143,18 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 				&& ChargeTrackerClient.configManager().get().mode == Mode.HELD
 				&& ChargeTrackerClient.configManager().get().scale == 1.0f);
 		command("chargeinfo mode inventory");
+	}
+
+	/** The exact component layout that the Minebounds server sends. */
+	private void minebounds(int charges, String level) {
+		String shift = "font:\"nexo:shift\"";
+		server("item replace entity @a hotbar.1 with paper[custom_name=[{text:\"\uA8F4\"},{text:\"Splashdown Staff\","
+				+ "color:\"#55AAFF\",font:\"minebounds:item_name\"}],lore=[\"Use 1 Mystic Ash to Gain 50 Charges\","
+				+ "{text:\"\",italic:false,extra:[{text:\"" + charges + "\",color:\"#BBFFFF\"},{text:\"\uE114\"," + shift
+				+ "},{text:\"ᴄʜᴀʀɢᴇꜱ\",color:\"aqua\"},{text:\"\uE116\uE115\uE113\"," + shift
+				+ "},{text:\"\uA96B\",color:\"#" + level + "86A5\",font:\"minecraft:default\"},{text:\"\uE101\"," + shift
+				+ "}]}]]");
+		settle();
 	}
 
 	private void give(String slot, String item, String name, String lore) {

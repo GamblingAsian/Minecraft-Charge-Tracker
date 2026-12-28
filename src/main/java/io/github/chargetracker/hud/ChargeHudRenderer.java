@@ -152,11 +152,11 @@ public final class ChargeHudRenderer implements HudElement {
 					color(item.lastChange() > 0 ? 0x55FF55 : 0xFF5555, config.opacity));
 		}
 
-		// Without a known capacity there is nothing truthful to draw, so the bar is left out.
-		if (config.showBar && reading.hasMax()) {
+		// Without a known level there is nothing truthful to draw, so the bar is left out.
+		if (config.showBar && reading.hasLevel()) {
 			int barY = chargeY + lineHeight + LINE_GAP;
 			graphics.fill(textX, barY, textX + textWidth, barY + BAR_HEIGHT, color(BAR_BACKGROUND, config.opacity));
-			int filled = (int) Math.round((textWidth - 2) * reading.fraction());
+			int filled = (int) Math.round((textWidth - 2) * reading.level());
 			if (reading.current() > 0) {
 				filled = Math.max(1, filled);
 			}
@@ -167,7 +167,9 @@ public final class ChargeHudRenderer implements HudElement {
 	private static Component chargeText(TrackedItem item, ChargeTrackerConfig config) {
 		ChargeReading reading = item.reading();
 		if (!reading.hasMax()) {
-			return Component.translatable("chargetracker.hud.charges", reading.current());
+			return config.showPercentage && reading.hasLevel()
+					? Component.translatable("chargetracker.hud.charges_percent", reading.current(), reading.percent())
+					: Component.translatable("chargetracker.hud.charges", reading.current());
 		}
 		return config.showPercentage
 				? Component.translatable("chargetracker.hud.charges_max_percent", reading.current(), reading.max(),

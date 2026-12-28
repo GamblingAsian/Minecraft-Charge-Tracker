@@ -22,7 +22,8 @@ small HUD. It is made for servers with custom items, where charges are written i
 | 1–29% | Red |
 | 0 | Gray |
 
-If an item does not state its capacity, only the count is shown, in white and without a bar.
+If an item does not state its capacity, the bar uses the fill level from the item's own tooltip bar (supported
+for Minebounds). Without that, only the count is shown, in white and without a bar.
 
 ## Installation
 
