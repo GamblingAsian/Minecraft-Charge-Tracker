@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "chargetracker-gametest",
+  "version": "1.0.0",
+  "name": "Charge Tracker game tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["io.github.chargetracker.gametest.ChargeTrackerGameTest"]
+  },
+  "depends": { "chargetracker": "*" }
+}

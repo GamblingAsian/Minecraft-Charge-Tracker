@@ -1,0 +1,149 @@
+# Charge Tracker
+
+A client-side Fabric mod for **Minecraft 26.4.1** that shows the remaining charges of special items on a
+small HUD. It is made for servers with custom items, where charges are written in the lore, name or custom data.
+
+![Inventory tracking mode](docs/inventory.png)
+
+## Features
+
+- Current charges, capacity, colour-coded bar, item icon and optional percentage
+- Held item mode and inventory mode (hotbar, inventory, armour and offhand)
+- Updates within one tick when charges change, and briefly shows the difference (`-1`, `+5`)
+- Four screen corners, scale, text size, opacity, item filters; settings are saved
+- Never guesses: when the charge count is missing or contradictory, nothing is shown
+- Updates itself from this repository's releases (can be turned off)
+- Client only. It sends nothing to the Minecraft server and never changes items
+
+| Charges left | Bar colour |
+| --- | --- |
+| 70–100% | Green |
+| 30–69% | Yellow |
+| 1–29% | Red |
+| 0 | Gray |
+
+If an item does not state its capacity, only the count is shown, in white and without a bar.
+
+## Installation
+
+You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the official launcher includes it),
+[Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer and
+[Fabric API](https://modrinth.com/mod/fabric-api) for 26.4.1.
+
+1. Run the Fabric installer and choose Minecraft 26.4.1.
+2. Download `charge-tracker-<version>.jar` from the [releases](../../releases) page (not the `-sources` file).
+3. Put it in the `mods` folder together with Fabric API. On Windows this is `%APPDATA%\.minecraft\mods`.
+4. Start the Fabric profile and hold an item that has charges.
+
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `/chargeinfo` | Read all items again and list their charges in chat |
+| `/chargeinfo toggle` | Turn the HUD on or off |
+| `/chargeinfo mode [held\|inventory]` | Switch mode, or choose one |
+| `/chargeinfo reset` | Reset the HUD settings. Filters, detection rules and the update setting are kept |
+| `/chargeinfo set <option> <value>` | Change a setting, see below |
+| `/chargeinfo filter all\|only_listed\|except_listed` | Choose which items are tracked |
+| `/chargeinfo filter add\|remove <item>`, `filter clear` | Edit the list: part of a name, or an ID such as `minecraft:stick` |
+| `/chargeinfo inspect` | Show what the mod can read on the held item |
+| `/chargeinfo update` | Look for a new version now and install it |
+| `/chargeinfo reload` | Load the config file again after editing it |
+
+## Configuration
+
+Use `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo reload`.
+
+| Option | Values | Default | JSON key |
+| --- | --- | --- | --- |
+| `position` | `top_left`, `top_right`, `bottom_left`, `bottom_right` | `top_left` | `position` (upper case) |
+| `offset_x`, `offset_y` | 0–1000 | 4 | `offsetX`, `offsetY` |
+| `scale` | 0.5–3 | 1 | `scale` |
+| `text_size` | 0.5–2 | 1 | `textSize` |
+| `opacity` | 0.1–1 (item icons are always opaque) | 0.8 | `opacity` |
+| `title` | true, false | true | `showTitle` |
+| `bar` | true, false | true | `showBar` |
+| `icon` | true, false | true | `showIcon` |
+| `percentage` | true, false | false | `showPercentage` |
+| `zero_charges` | true, false | true | `showZeroCharges` |
+| `max_items` | 1–41 | 8 | `maxItems` |
+| `auto_update` | `install`, `notify`, `off` | `install` | `autoUpdate` (upper case) |
+
+Two more settings exist only in the file: `chargeKeywords` (words that mean "charges", default `charges`,
+`charge`, `uses`) and `customPatterns` (see below).
+
+## Automatic updates
+
+When the game starts, the mod asks GitHub for the latest release of this repository. A newer version is
+downloaded to the `mods` folder, and a chat message tells you to restart. The new version then deletes the old
+file. Use `/chargeinfo set auto_update notify` to be told without a download, or `off` for no requests at all.
+
+A download is only kept if it comes from this repository, matches the SHA-256 checksum published by GitHub, and
+supports your Minecraft, Fabric Loader, Fabric API and Java versions. The checksum protects against damaged
+downloads. It cannot protect against someone who controls this GitHub account.
+
+## How charge detection works
+
+Each source is tried in this order:
+
+1. **Your custom patterns**, matched against the lore and then the name.
+2. **Lore**: lines such as `Charges: 20 / 25`, `899/999 Charges`, `3 uses left`, or `Charges: 20` with a separate
+   `Max Charges: 25`. Colour codes, thousands separators, symbols and small-caps lettering are handled.
+3. **Item name**: such as `Splashdown Staff [899/999 Charges]`.
+4. **Custom data**: whole numbers under keys such as `charges`, `max_charges` or `uses_left`, including Bukkit
+   plugin values.
+
+The whole line has to be a charge statement. `Restores 5 charges`, `Charge: 50%` and `Charges: 1.5k` are
+ignored, and so are items whose lines disagree with each other. Vanilla durability is not treated as charges.
+
+Once per tick the mod checks whether an item or its text was replaced, which is a cheap reference comparison.
+Only changed items are parsed. Drawing uses a finished snapshot and never reads the inventory.
+
+## Custom server troubleshooting
+
+**An item is not detected.** Hold it and run `/chargeinfo inspect`.
+
+- *The number is in the lore or name, but in unusual wording.* Add a regular expression to `customPatterns` with a
+  `current` group and optionally a `max` group, then run `/chargeinfo reload`. For `Energy » 5 | 9`:
+
+  ```json
+  "customPatterns": ["Energy » (?<current>\\d+) \\| (?<max>\\d+)"]
+  ```
+
+  Colour codes are removed before matching. Invalid patterns are skipped with a warning in `latest.log`.
+- *The number is nowhere in the output.* The server does not send it with the item, for example because it is only
+  stored on the server or shown in the action bar. A client mod cannot read it, and this one will not guess.
+
+**The number is wrong or late.** The HUD shows what the server last sent. Some servers refresh the lore only
+occasionally; the tooltip then shows the same old number.
+
+**An item is detected by mistake.** Use `/chargeinfo filter`, or remove a word from `chargeKeywords`.
+
+**The HUD is missing.** Run `/chargeinfo`. The panel is hidden while there is nothing to show, with F1, and while
+the F3 screen is open.
+
+**The game does not start.** Check for Fabric API and Minecraft 26.4.1. Other versions are not supported.
+
+## Development
+
+Install [JDK 25](https://adoptium.net/) and Git, clone the repository and open it as a Gradle project
+(IntelliJ IDEA works well). Gradle downloads everything else.
+
+```sh
+./gradlew build                # compile, run unit tests, create build/libs/charge-tracker-<version>.jar
+./gradlew runClient            # start the game with the mod
+./gradlew runClientGameTest    # test the mod in a real game client, with screenshots
+./gradlew runProductionClient  # start the game as players do, with the JARs in run/production/mods
+```
+
+On Windows use `gradlew.bat`. GitHub Actions builds every push and stores the JAR as an artifact. Pushing a tag
+such as `v1.0.0` also publishes a release; set the same `version` in `gradle.properties` first.
+
+| Package | Job |
+| --- | --- |
+| `detect` | Finds charge counts in text and custom data |
+| `track` | Notices changed items and keeps the snapshot |
+| `hud` | Draws the snapshot |
+| `command` | `/chargeinfo` |
+| `config` | Settings file |
+| `update` | Finds, checks and installs new releases |

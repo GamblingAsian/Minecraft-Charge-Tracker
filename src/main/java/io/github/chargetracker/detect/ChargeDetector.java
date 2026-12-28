@@ -1,0 +1,79 @@
+package io.github.chargetracker.detect;
+
+import io.github.chargetracker.config.ConfigManager;
+import io.github.chargetracker.detect.DetectedCharge.Source;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+
+/**
+ * Reads the charge count of an item stack. Never changes the stack.
+ *
+ * <p>Lore comes first because it is what the server shows the player, then the item name, then
+ * custom data. Vanilla durability is deliberately not treated as charges.
+ */
+public final class ChargeDetector {
+	private final ConfigManager configManager;
+	private ChargeTextParser parser;
+	private int parserRevision = -1;
+
+	public ChargeDetector(ConfigManager configManager) {
+		this.configManager = configManager;
+	}
+
+	public Optional<DetectedCharge> detect(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return Optional.empty();
+		}
+
+		ChargeTextParser text = parser();
+		Optional<ChargeReading> lore = text.parseLines(loreLines(stack));
+		Optional<ChargeReading> data = Optional.empty();
+		CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+		if (customData != null && !customData.isEmpty()) {
+			data = NbtChargeReader.read(customData.copyTag());
+		}
+
+		if (lore.isPresent()) {
+			return Optional.of(new DetectedCharge(withMaxFrom(lore.get(), data), Source.LORE));
+		}
+		Optional<ChargeReading> name = text.parseName(stack.getHoverName().getString());
+		if (name.isPresent()) {
+			return Optional.of(new DetectedCharge(withMaxFrom(name.get(), data), Source.NAME));
+		}
+		return data.map(reading -> new DetectedCharge(reading, Source.CUSTOM_DATA));
+	}
+
+	/** Takes the capacity from custom data, but only if both sources agree on the current count. */
+	private static ChargeReading withMaxFrom(ChargeReading reading, Optional<ChargeReading> data) {
+		if (!reading.hasMax() && data.isPresent() && data.get().current() == reading.current()) {
+			return data.get();
+		}
+		return reading;
+	}
+
+	public static List<String> loreLines(ItemStack stack) {
+		ItemLore lore = stack.get(DataComponents.LORE);
+		if (lore == null) {
+			return List.of();
+		}
+		List<String> lines = new ArrayList<>();
+		for (Component line : lore.lines()) {
+			lines.addAll(line.getString().lines().toList());
+		}
+		return lines;
+	}
+
+	private ChargeTextParser parser() {
+		if (parser == null || parserRevision != configManager.revision()) {
+			parser = new ChargeTextParser(configManager.get().chargeKeywords, configManager.compiledPatterns());
+			parserRevision = configManager.revision();
+		}
+		return parser;
+	}
+}

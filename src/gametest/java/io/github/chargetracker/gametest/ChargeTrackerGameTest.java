@@ -1,0 +1,193 @@
+package io.github.chargetracker.gametest;
+
+import io.github.chargetracker.ChargeTrackerClient;
+import io.github.chargetracker.config.ChargeTrackerConfig;
+import io.github.chargetracker.config.ChargeTrackerConfig.Mode;
+import io.github.chargetracker.config.ConfigManager;
+import io.github.chargetracker.track.TrackedItem;
+import java.util.List;
+import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** Runs the mod in the real client. Items are changed by the server, as on a custom server. */
+public final class ChargeTrackerGameTest implements FabricClientGameTest {
+	private ClientGameTestContext context;
+	private TestSingleplayerContext world;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		this.context = context;
+		context.runOnClient(client ->
+				ChargeTrackerClient.configManager().update(config -> copyDefaults(config)));
+
+		TestWorldSave save;
+		try (TestSingleplayerContext created = context.worldBuilder().create()) {
+			world = created;
+			save = created.getWorldSave();
+			created.getConnection().waitForChunksRender();
+			heldItem();
+			inventory();
+			settings();
+		}
+		expect("cleared after disconnect", "");
+
+		try (TestSingleplayerContext reopened = save.open()) {
+			world = reopened;
+			reopened.getConnection().waitForChunksRender();
+			settle();
+			expect("restored after reconnect", "Crystal Antler=20/25, Splashdown Staff=0/999, "
+					+ "Data Wand=3/9, Plain Rod=4");
+		}
+	}
+
+	private static void copyDefaults(ChargeTrackerConfig config) {
+		config.resetHud();
+		config.filterMode = ChargeTrackerConfig.FilterMode.ALL;
+		config.filterItems.clear();
+	}
+
+	private void heldItem() {
+		give("hotbar.0", "blaze_rod", "Crystal Antler", "Charges: 20 / 25");
+		give("hotbar.1", "trident", "Splashdown Staff", "Charges: 899/999");
+		server("item replace entity @a hotbar.2 with stick[custom_name=\"Data Wand\","
+				+ "custom_data={PublicBukkitValues:{\"plugin:charges\":3,\"plugin:max_charges\":9}}]");
+		server("item replace entity @a hotbar.3 with diamond_pickaxe[damage=500]");
+		give("inventory.5", "breeze_rod", "Plain Rod", "Charges: 4");
+		server("item replace entity @a inventory.6 with iron_sword[custom_name=\"Trap\",lore=[\"Restores 5 charges\"]]");
+		settle();
+		expect("held item", "Crystal Antler=20/25");
+		screenshot("held");
+
+		give("hotbar.0", "blaze_rod", "Crystal Antler", "Charges: 19 / 25");
+		settle();
+		expect("charge used", "Crystal Antler=19/25");
+		check("change is -1", tracked().getFirst().lastChange() == -1);
+		screenshot("charge-used");
+		give("hotbar.0", "blaze_rod", "Crystal Antler", "Charges: 20 / 25");
+		settle();
+		check("change is +1", tracked().getFirst().lastChange() == 1);
+
+		select(1);
+		expect("switched item", "Splashdown Staff=899/999");
+		select(3);
+		expect("durability is not a charge", "");
+		select(0);
+	}
+
+	private void inventory() {
+		command("chargeinfo mode");
+		expect("inventory mode", "Crystal Antler=20/25, Splashdown Staff=899/999, Data Wand=3/9, Plain Rod=4");
+		give("hotbar.1", "trident", "Splashdown Staff", "Charges: 0/999");
+		settle();
+		expect("empty item", "Crystal Antler=20/25, Splashdown Staff=0/999, Data Wand=3/9, Plain Rod=4");
+		command("chargeinfo");
+		screenshot("inventory");
+
+		command("chargeinfo set zero_charges false");
+		expect("zero hidden", "Crystal Antler=20/25, Data Wand=3/9, Plain Rod=4");
+		command("chargeinfo set zero_charges true");
+
+		command("chargeinfo filter add antler");
+		command("chargeinfo filter only_listed");
+		expect("only listed", "Crystal Antler=20/25");
+		command("chargeinfo filter except_listed");
+		expect("except listed", "Splashdown Staff=0/999, Data Wand=3/9, Plain Rod=4");
+		command("chargeinfo filter clear");
+		command("chargeinfo filter all");
+
+		server("item replace entity @a hotbar.2 with air");
+		settle();
+		expect("removed item", "Crystal Antler=20/25, Splashdown Staff=0/999, Plain Rod=4");
+		server("item replace entity @a hotbar.2 with stick[custom_name=\"Data Wand\","
+				+ "custom_data={PublicBukkitValues:{\"plugin:charges\":3,\"plugin:max_charges\":9}}]");
+		settle();
+	}
+
+	private void settings() {
+		command("chargeinfo inspect");
+		command("chargeinfo set position bottom_right");
+		command("chargeinfo set percentage true");
+		command("chargeinfo set text_size 0.75");
+		command("chargeinfo set opacity 0.5");
+		screenshot("bottom-right");
+		command("chargeinfo set position top_right");
+		command("chargeinfo set scale 1.5");
+		command("chargeinfo set icon false");
+		command("chargeinfo set bar false");
+		screenshot("top-right");
+		command("chargeinfo set position bottom_left");
+		screenshot("bottom-left");
+
+		ConfigManager saved = new ConfigManager(FabricLoader.getInstance().getConfigDir().resolve("chargetracker.json"));
+		saved.load();
+		check("settings saved", saved.get().scale == 1.5f && !saved.get().showIcon
+				&& saved.get().position == ChargeTrackerConfig.Position.BOTTOM_LEFT);
+
+		command("chargeinfo toggle");
+		check("toggled off", !ChargeTrackerClient.configManager().get().enabled);
+		screenshot("disabled");
+		command("chargeinfo reset");
+		check("reset", ChargeTrackerClient.configManager().get().enabled
+				&& ChargeTrackerClient.configManager().get().mode == Mode.HELD
+				&& ChargeTrackerClient.configManager().get().scale == 1.0f);
+		command("chargeinfo mode inventory");
+	}
+
+	private void give(String slot, String item, String name, String lore) {
+		server("item replace entity @a " + slot + " with " + item + "[custom_name={text:\"" + name
+				+ "\",color:\"aqua\",italic:false},lore=[\"Right click to use\",{text:\"" + lore + "\",color:\"gray\"}]]");
+	}
+
+	private void server(String command) {
+		world.getServer().runCommand(command);
+	}
+
+	private void command(String command) {
+		context.runOnClient(client -> client.player.connection.sendCommand(command));
+		context.waitTicks(2);
+	}
+
+	private void screenshot(String name) {
+		context.runOnClient(client -> {
+			client.gui.hud.getChat().clearMessages(false);
+			client.gui.toastManager().clear();
+		});
+		context.takeScreenshot(name);
+	}
+
+	private void select(int slot) {
+		context.runOnClient(client -> client.player.getInventory().setSelectedSlot(slot));
+		context.waitTicks(2);
+	}
+
+	private void settle() {
+		world.getConnection().waitForClientboundPackets();
+		context.waitTicks(3);
+	}
+
+	private List<TrackedItem> tracked() {
+		return context.computeOnClient(client -> ChargeTrackerClient.tracker().items());
+	}
+
+	private void expect(String what, String expected) {
+		String actual = tracked().stream()
+				.map(item -> item.name().getString() + "=" + item.reading().current()
+						+ (item.reading().hasMax() ? "/" + item.reading().max() : ""))
+				.collect(Collectors.joining(", "));
+		if (!actual.equals(expected)) {
+			throw new AssertionError(what + ": expected <" + expected + "> but was <" + actual + ">");
+		}
+		ChargeTrackerClient.LOGGER.info("[test] {} OK: {}", what, actual);
+	}
+
+	private static void check(String what, boolean condition) {
+		if (!condition) {
+			throw new AssertionError(what);
+		}
+		ChargeTrackerClient.LOGGER.info("[test] {} OK", what);
+	}
+}
