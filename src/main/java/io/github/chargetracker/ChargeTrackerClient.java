@@ -4,6 +4,7 @@ import io.github.chargetracker.command.ChargeInfoCommand;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeDetector;
 import io.github.chargetracker.hud.ChargeHudRenderer;
+import io.github.chargetracker.hud.MoveHudScreen;
 import io.github.chargetracker.track.ItemTrackingManager;
 import io.github.chargetracker.update.UpdateManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -24,6 +25,7 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 
 	private static ItemTrackingManager tracker;
 	private static ConfigManager configManager;
+	private boolean openMoveScreen;
 
 	@Override
 	public void onInitializeClient() {
@@ -36,7 +38,16 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 
 		UpdateManager updates = new UpdateManager(configManager);
 
+		ChargeHudRenderer renderer = new ChargeHudRenderer(configManager, tracker);
+
 		ClientTickEvents.END_CLIENT_TICK.register(tracker::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			// The chat closes itself after running a command, so the screen has to open a moment later.
+			if (openMoveScreen && client.player != null) {
+				client.gui.setScreen(new MoveHudScreen(configManager, tracker, renderer));
+			}
+			openMoveScreen = false;
+		});
 		ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> client.execute(() -> {
 			tracker.clear();
 			updates.onJoin(client);
@@ -45,10 +56,10 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 
 		// Drawn below the chat, so chat messages are never hidden by the panel.
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
-				Identifier.fromNamespaceAndPath(MOD_ID, "charge_hud"), new ChargeHudRenderer(configManager, tracker));
+				Identifier.fromNamespaceAndPath(MOD_ID, "charge_hud"), renderer);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-				new ChargeInfoCommand(configManager, tracker, updates).register(dispatcher));
+				new ChargeInfoCommand(configManager, tracker, updates, () -> openMoveScreen = true).register(dispatcher));
 
 		updates.start();
 	}

@@ -1,9 +1,11 @@
 package io.github.chargetracker.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.chargetracker.ChargeTrackerClient;
 import io.github.chargetracker.config.ChargeTrackerConfig;
 import io.github.chargetracker.config.ChargeTrackerConfig.Mode;
 import io.github.chargetracker.config.ConfigManager;
+import io.github.chargetracker.hud.MoveHudScreen;
 import io.github.chargetracker.track.TrackedItem;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 /** Runs the mod in the real client. Items are changed by the server, as on a custom server. */
 public final class ChargeTrackerGameTest implements FabricClientGameTest {
@@ -32,6 +35,7 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 			heldItem();
 			inventory();
 			settings();
+			move();
 		}
 		expect("cleared after disconnect", "");
 
@@ -144,6 +148,53 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 				&& ChargeTrackerClient.configManager().get().mode == Mode.HELD
 				&& ChargeTrackerClient.configManager().get().scale == 1.0f);
 		command("chargeinfo mode inventory");
+	}
+
+	/** Types the command in the chat and drags with the real mouse input, as a player does. */
+	private void move() {
+		command("chargeinfo mode held");
+		select(0);
+		context.getInput().pressKey(options -> options.keyChat);
+		context.waitForScreen(ChatScreen.class);
+		context.getInput().typeChars("/chargeinfo move");
+		context.getInput().pressKey(InputConstants.KEY_RETURN);
+		context.waitForScreen(MoveHudScreen.class);
+		context.waitTicks(2);
+		screenshot("move-start");
+
+		double scale = context.computeOnClient(client -> (double) client.getWindow().getGuiScale());
+		int width = context.computeOnClient(client -> client.getWindow().getGuiScaledWidth());
+		int height = context.computeOnClient(client -> client.getWindow().getGuiScaledHeight());
+		// Grab the panel 20 pixels inside its corner and drop that point near the bottom right.
+		context.getInput().setCursorPos(24 * scale, 24 * scale);
+		context.waitTick();
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		context.getInput().setCursorPos(width * 0.3 * scale, height * 0.3 * scale);
+		context.waitTick();
+		check("follows the mouse, now at " + config().position + " " + config().offsetX + "," + config().offsetY, Math.abs(config().offsetX - (width * 0.3 - 20)) <= 1
+				&& Math.abs(config().offsetY - (height * 0.3 - 20)) <= 1);
+		context.getInput().setCursorPos((width - 1) * scale, (height - 1) * scale);
+		context.waitTick();
+		screenshot("move-dragging");
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTick();
+		check("dropped in the corner, still on screen", config().customPosition && config().offsetX == 0
+				&& config().offsetY == 0 && config().position == ChargeTrackerConfig.Position.BOTTOM_RIGHT);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitForScreen(null);
+
+		ConfigManager saved = new ConfigManager(FabricLoader.getInstance().getConfigDir().resolve("chargetracker.json"));
+		saved.load();
+		check("dragged place saved", saved.get().customPosition
+				&& saved.get().position == ChargeTrackerConfig.Position.BOTTOM_RIGHT);
+		command("chargeinfo set position top_left");
+		check("corner command after dragging", config().offsetX == 4 && !config().customPosition);
+		command("chargeinfo mode inventory");
+	}
+
+	private static ChargeTrackerConfig config() {
+		return ChargeTrackerClient.configManager().get();
 	}
 
 	/** The exact component layout that the Minebounds server sends. */

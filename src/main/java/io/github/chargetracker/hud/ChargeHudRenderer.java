@@ -53,10 +53,21 @@ public final class ChargeHudRenderer implements HudElement {
 		List<TrackedItem> items = tracker.items();
 		Minecraft client = Minecraft.getInstance();
 		if (!config.enabled || items.isEmpty() || client.player == null || client.gui.hud.isHidden()
-				|| client.getDebugOverlay().showDebugScreen()) {
+				|| client.getDebugOverlay().showDebugScreen() || client.gui.screen() instanceof MoveHudScreen) {
 			return;
 		}
+		draw(graphics, config, items);
+	}
 
+	/** Area covered by the HUD, in GUI pixels. */
+	record Bounds(float x, float y, float width, float height) {
+		boolean contains(double pointX, double pointY) {
+			return pointX >= x && pointX < x + width && pointY >= y && pointY < y + height;
+		}
+	}
+
+	Bounds draw(GuiGraphicsExtractor graphics, ChargeTrackerConfig config, List<TrackedItem> items) {
+		Minecraft client = Minecraft.getInstance();
 		Font font = client.font;
 		float textSize = config.textSize;
 		int lineHeight = (int) Math.ceil(font.lineHeight * textSize);
@@ -68,7 +79,7 @@ public final class ChargeHudRenderer implements HudElement {
 		boolean right = config.position == Position.TOP_RIGHT || config.position == Position.BOTTOM_RIGHT;
 		boolean bottom = config.position == Position.BOTTOM_LEFT || config.position == Position.BOTTOM_RIGHT;
 		int offsetY = config.offsetY;
-		if (config.position == Position.TOP_RIGHT && !client.player.getActiveEffects().isEmpty()) {
+		if (!config.customPosition && config.position == Position.TOP_RIGHT && !client.player.getActiveEffects().isEmpty()) {
 			offsetY += EFFECTS_HEIGHT;
 		}
 
@@ -86,7 +97,7 @@ public final class ChargeHudRenderer implements HudElement {
 		}
 		int width = contentWidth + PADDING * 2;
 		float x = right ? graphics.guiWidth() - config.offsetX - width * config.scale : config.offsetX;
-		if (bottom && x < graphics.guiWidth() / 2f + HOTBAR_HALF_WIDTH
+		if (!config.customPosition && bottom && x < graphics.guiWidth() / 2f + HOTBAR_HALF_WIDTH
 				&& x + width * config.scale > graphics.guiWidth() / 2f - HOTBAR_HALF_WIDTH) {
 			// Narrow window or large scale: sit above the hotbar, health and food instead of covering them.
 			offsetY = Math.max(offsetY, HOTBAR_AREA_HEIGHT);
@@ -102,6 +113,9 @@ public final class ChargeHudRenderer implements HudElement {
 				+ (hiddenCount > 0 ? ROW_GAP + lineHeight : 0);
 
 		float y = bottom ? graphics.guiHeight() - offsetY - height * config.scale : offsetY;
+		// Stay on screen when the window is now smaller than when the position was chosen.
+		x = Math.clamp(x, 0.0f, Math.max(0.0f, graphics.guiWidth() - width * config.scale));
+		y = Math.clamp(y, 0.0f, Math.max(0.0f, graphics.guiHeight() - height * config.scale));
 
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(x, y);
@@ -126,6 +140,7 @@ public final class ChargeHudRenderer implements HudElement {
 					contentWidth, textSize, color(LABEL, config.opacity));
 		}
 		graphics.pose().popMatrix();
+		return new Bounds(x, y, width * config.scale, height * config.scale);
 	}
 
 	private void drawRow(GuiGraphicsExtractor graphics, Font font, TrackedItem item, ChargeTrackerConfig config,

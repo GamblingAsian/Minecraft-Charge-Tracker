@@ -44,11 +44,14 @@ public final class ChargeInfoCommand {
 	private final ConfigManager configManager;
 	private final ItemTrackingManager tracker;
 	private final UpdateManager updates;
+	private final Runnable openMoveScreen;
 
-	public ChargeInfoCommand(ConfigManager configManager, ItemTrackingManager tracker, UpdateManager updates) {
+	public ChargeInfoCommand(ConfigManager configManager, ItemTrackingManager tracker, UpdateManager updates,
+			Runnable openMoveScreen) {
 		this.configManager = configManager;
 		this.tracker = tracker;
 		this.updates = updates;
+		this.openMoveScreen = openMoveScreen;
 	}
 
 	public void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
@@ -58,6 +61,10 @@ public final class ChargeInfoCommand {
 				.then(literal("mode").executes(this::switchMode)
 						.then(literal("held").executes(context -> setMode(context, Mode.HELD)))
 						.then(literal("inventory").executes(context -> setMode(context, Mode.INVENTORY))))
+				.then(literal("move").executes(context -> {
+					openMoveScreen.run();
+					return 1;
+				}))
 				.then(literal("reset").executes(this::reset))
 				.then(literal("reload").executes(this::reload))
 				.then(literal("inspect").executes(this::inspect))
@@ -74,7 +81,7 @@ public final class ChargeInfoCommand {
 		LiteralArgumentBuilder<FabricClientCommandSource> position = literal("position");
 		for (Position value : Position.values()) {
 			position.then(literal(lower(value)).executes(context ->
-					change(context, "position", lower(value), config -> config.position = value)));
+					change(context, "position", lower(value), config -> config.moveToCorner(value))));
 		}
 		LiteralArgumentBuilder<FabricClientCommandSource> autoUpdate = literal("auto_update");
 		for (AutoUpdate value : AutoUpdate.values()) {

@@ -43,6 +43,7 @@ You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the offici
 | `/chargeinfo` | Read all items again and list their charges in chat |
 | `/chargeinfo toggle` | Turn the HUD on or off |
 | `/chargeinfo mode [held\|inventory]` | Switch mode, or choose one |
+| `/chargeinfo move` | Drag the HUD with the mouse. Press Esc when done |
 | `/chargeinfo reset` | Reset the HUD settings. Filters, detection rules and the update setting are kept |
 | `/chargeinfo set <option> <value>` | Change a setting, see below |
 | `/chargeinfo filter all\|only_listed\|except_listed` | Choose which items are tracked |
@@ -58,7 +59,7 @@ Use `/chargeinfo set`, or edit `config/chargetracker.json` and run `/chargeinfo 
 | Option | Values | Default | JSON key |
 | --- | --- | --- | --- |
 | `position` | `top_left`, `top_right`, `bottom_left`, `bottom_right` | `top_left` | `position` (upper case) |
-| `offset_x`, `offset_y` | 0–1000 | 4 | `offsetX`, `offsetY` |
+| `offset_x`, `offset_y` | 0–4000 | 4 | `offsetX`, `offsetY` |
 | `scale` | 0.5–3 | 1 | `scale` |
 | `text_size` | 0.5–2 | 1 | `textSize` |
 | `opacity` | 0.1–1 (item icons are always opaque) | 0.8 | `opacity` |

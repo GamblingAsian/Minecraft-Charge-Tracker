@@ -11,7 +11,7 @@ public final class ChargeTrackerConfig {
 	public static final float MIN_TEXT_SIZE = 0.5f;
 	public static final float MAX_TEXT_SIZE = 2.0f;
 	public static final float MIN_OPACITY = 0.1f;
-	public static final int MAX_OFFSET = 1000;
+	public static final int MAX_OFFSET = 4000;
 	public static final int MAX_ITEMS = 41;
 
 	public enum Mode { HELD, INVENTORY }
@@ -29,6 +29,8 @@ public final class ChargeTrackerConfig {
 	public Position position = Position.TOP_LEFT;
 	public int offsetX = 4;
 	public int offsetY = 4;
+	/** Set when the HUD was dragged, so that it stays exactly there instead of avoiding the hotbar by itself. */
+	public boolean customPosition = false;
 	public float scale = 1.0f;
 	public float textSize = 1.0f;
 	public float opacity = 0.8f;
@@ -51,6 +53,17 @@ public final class ChargeTrackerConfig {
 	public List<String> chargeKeywords = new ArrayList<>(List.of("charges", "charge", "uses"));
 	public List<String> customPatterns = new ArrayList<>();
 
+	/** Moves the HUD to a corner. After dragging, the old distances make no sense there and are reset. */
+	public void moveToCorner(Position corner) {
+		if (customPosition) {
+			ChargeTrackerConfig defaults = new ChargeTrackerConfig();
+			offsetX = defaults.offsetX;
+			offsetY = defaults.offsetY;
+			customPosition = false;
+		}
+		position = corner;
+	}
+
 	/** Restores every HUD setting. Item filters, detection rules and the update setting are kept. */
 	public void resetHud() {
 		ChargeTrackerConfig defaults = new ChargeTrackerConfig();
@@ -59,6 +72,7 @@ public final class ChargeTrackerConfig {
 		position = defaults.position;
 		offsetX = defaults.offsetX;
 		offsetY = defaults.offsetY;
+		customPosition = defaults.customPosition;
 		scale = defaults.scale;
 		textSize = defaults.textSize;
 		opacity = defaults.opacity;
