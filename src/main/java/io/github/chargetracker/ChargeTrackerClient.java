@@ -1,6 +1,7 @@
 package io.github.chargetracker;
 
 import io.github.chargetracker.command.ChargeInfoCommand;
+import io.github.chargetracker.command.UpdateAllCommand;
 import io.github.chargetracker.config.ConfigManager;
 import io.github.chargetracker.detect.ChargeDetector;
 import io.github.chargetracker.hud.ChargeHudRenderer;
@@ -66,9 +67,11 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
 				Identifier.fromNamespaceAndPath(MOD_ID, "charge_hud"), renderer);
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-				new ChargeInfoCommand(configManager, tracker, updates, () -> nextScreen = ChargeTrackerClient::moveScreen,
-						() -> nextScreen = () -> settingsScreen(null)).register(dispatcher));
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
+			new ChargeInfoCommand(configManager, tracker, updates, () -> nextScreen = ChargeTrackerClient::moveScreen,
+					() -> nextScreen = () -> settingsScreen(null)).register(dispatcher);
+			UpdateAllCommand.register(dispatcher);
+		});
 
 		updates.start();
 	}

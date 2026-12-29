@@ -13,6 +13,8 @@ import io.github.chargetracker.track.TrackedItem;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -22,6 +24,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 
 /** Runs the mod in the real client. Items are changed by the server, as on a custom server. */
 public final class ChargeTrackerGameTest implements FabricClientGameTest {
+	private final AtomicInteger updateRuns = new AtomicInteger();
 	private ClientGameTestContext context;
 	private TestSingleplayerContext world;
 
@@ -30,6 +33,12 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 		this.context = context;
 		context.runOnClient(client ->
 				ChargeTrackerClient.configManager().update(config -> copyDefaults(config)));
+		// Stands in for a mod made later, which names this command in its fabric.mod.json.
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registries) ->
+				dispatcher.register(ClientCommands.literal("updategametest").executes(command -> {
+					updateRuns.incrementAndGet();
+					return 1;
+				})));
 
 		TestWorldSave save;
 		try (TestSingleplayerContext created = context.worldBuilder().create()) {
@@ -43,6 +52,7 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 			refillAndWarning();
 			broken();
 			settingsScreen();
+			updateAll();
 		}
 		expect("cleared after disconnect", "");
 
@@ -343,6 +353,13 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 		context.setScreen(() -> null);
 		check("settings survive opening the screens", config().scale == 1.0f && config().warnPercent == 10);
 		command("chargeinfo mode inventory");
+	}
+
+	private void updateAll() {
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		command("updateallmods");
+		check("update all reaches a mod it was not written for", updateRuns.get() == 1);
+		context.takeScreenshot("update-all");
 	}
 
 	private static float savedScale() {

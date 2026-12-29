@@ -57,6 +57,7 @@ You need Minecraft 26.4.1, Java 25 (Minecraft 26.4.1 requires it, and the offici
 | `/chargeinfo inspect` | Show what the mod can read on the held item, with full details in `latest.log` |
 | `/chargeinfo update` | Look for a new version now and install it |
 | `/chargeinfo reload` | Load the config file again after editing it |
+| `/updateallmods` | Look for new versions of all installed GamblingAsian mods and install them |
 
 ## Configuration
 
@@ -95,6 +96,15 @@ file. Use `/chargeinfo set auto_update notify` to be told without a download, or
 A download is only kept if it comes from this repository, matches the SHA-256 checksum published by GitHub, and
 supports your Minecraft, Fabric Loader, Fabric API and Java versions. The checksum protects against damaged
 downloads. It cannot protect against someone who controls this GitHub account.
+
+### All mods at once
+
+`/updateallmods` runs the update command of every installed GamblingAsian mod. Each mod answers in chat and installs
+its own update. A new mod is included when its `fabric.mod.json` names its update command, without the slash:
+
+```json
+"custom": { "gamblingasian:update_command": "updatemymod" }
+```
 
 ## How charge detection works
 
@@ -169,6 +179,6 @@ release if all tests pass.
 | `detect` | Finds charge counts in text and custom data |
 | `track` | Notices changed items and keeps the snapshot |
 | `hud` | Draws the snapshot |
-| `command` | `/chargeinfo` |
+| `command` | `/chargeinfo` and `/updateallmods` |
 | `config` | Settings file |
 | `update` | Finds, checks and installs new releases |
