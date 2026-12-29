@@ -45,13 +45,6 @@ public final class ChargeTrackerGameTest implements FabricClientGameTest {
 			world = created;
 			save = created.getWorldSave();
 			created.getConnection().waitForChunksRender();
-			if (System.getenv("TRIAL") != null) {
-				context.waitTicks(300);
-				updateAll();
-				context.waitTicks(300);
-				context.takeScreenshot("update-all-later");
-				return;
-			}
 			heldItem();
 			inventory();
 			settings();
