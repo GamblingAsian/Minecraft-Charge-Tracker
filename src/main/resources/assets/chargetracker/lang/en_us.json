@@ -53,6 +53,8 @@
   "chargetracker.update.failed": "The update could not be installed. See latest.log.",
   "chargetracker.update.busy": "An update check is already running.",
   "chargetracker.update.unsupported": "Updates only work when the mod is a JAR in the mods folder.",
+  "chargetracker.update_all.checking": "Checking %s mods: %s",
+  "chargetracker.update_all.failed": "%s could not check for updates. See latest.log.",
   "chargetracker.move.title": "Move the charge HUD",
   "chargetracker.move.help": "Drag the box to move it. Press Esc when you are done.",
   "chargetracker.move.example": "Example Item",

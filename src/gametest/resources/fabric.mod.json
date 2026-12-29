@@ -7,5 +7,6 @@
   "entrypoints": {
     "fabric-client-gametest": ["io.github.chargetracker.gametest.ChargeTrackerGameTest"]
   },
+  "custom": { "gamblingasian:update_command": "updategametest" },
   "depends": { "chargetracker": "*" }
 }
