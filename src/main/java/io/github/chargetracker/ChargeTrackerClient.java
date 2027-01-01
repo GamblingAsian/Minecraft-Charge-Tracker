@@ -70,7 +70,10 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
 			new ChargeInfoCommand(configManager, tracker, updates, () -> nextScreen = ChargeTrackerClient::moveScreen,
 					() -> nextScreen = () -> settingsScreen(null)).register(dispatcher);
-			UpdateAllCommand.register(dispatcher);
+			// The command moved to the MineBounds Mod Menu. Without that mod, this one still has it.
+			if (!FabricLoader.getInstance().isModLoaded("mineboundsmenu")) {
+				UpdateAllCommand.register(dispatcher);
+			}
 		});
 
 		updates.start();
@@ -93,6 +96,10 @@ public final class ChargeTrackerClient implements ClientModInitializer {
 
 	public static ItemTrackingManager tracker() {
 		return tracker;
+	}
+
+	public static ChargeHudRenderer renderer() {
+		return renderer;
 	}
 
 	public static ConfigManager configManager() {

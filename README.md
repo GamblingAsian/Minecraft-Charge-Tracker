@@ -97,7 +97,12 @@ A download is only kept if it comes from this repository, matches the SHA-256 ch
 supports your Minecraft, Fabric Loader, Fabric API and Java versions. The checksum protects against damaged
 downloads. It cannot protect against someone who controls this GitHub account.
 
+All settings are also in the [MineBounds Mod Menu](https://github.com/GamblingAsian/minebounds-mod-menu) (F8), if you have that mod.
+
 ### All mods at once
+
+This command now belongs to the [MineBounds Mod Menu](https://github.com/GamblingAsian/minebounds-mod-menu). Charge
+Tracker only adds it when that mod is not installed.
 
 `/updateallmods` runs the update command of every installed GamblingAsian mod. Each mod answers in chat and installs
 its own update. A new mod is included when its `fabric.mod.json` names its update command, without the slash:

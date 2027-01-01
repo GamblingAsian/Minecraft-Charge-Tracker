@@ -44,8 +44,7 @@ public final class MoveHudScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		List<TrackedItem> items = tracker.items().isEmpty() ? List.of(example()) : tracker.items();
-		bounds = renderer.draw(graphics, configManager.get(), items);
+		bounds = renderer.draw(graphics, configManager.get(), itemsToShow(tracker));
 		graphics.outline(Math.round(bounds.x()), Math.round(bounds.y()), Math.round(bounds.width()),
 				Math.round(bounds.height()), dragging ? OUTLINE_DRAGGING : OUTLINE);
 		if (!dragging) {
@@ -70,7 +69,7 @@ public final class MoveHudScreen extends Screen {
 		if (!dragging) {
 			return super.mouseDragged(event, deltaX, deltaY);
 		}
-		moveTo(event.x() - grabX, event.y() - grabY);
+		place(configManager.get(), bounds, width, height, event.x() - grabX, event.y() - grabY);
 		return true;
 	}
 
@@ -96,13 +95,12 @@ public final class MoveHudScreen extends Screen {
 	}
 
 	/** Stores the place as a distance from the nearest corner, so it still fits after resizing the window. */
-	private void moveTo(double wantedX, double wantedY) {
+	static void place(ChargeTrackerConfig config, Bounds bounds, int width, int height, double wantedX, double wantedY) {
 		double x = Math.clamp(wantedX, 0.0, Math.max(0.0, width - bounds.width()));
 		double y = Math.clamp(wantedY, 0.0, Math.max(0.0, height - bounds.height()));
 		boolean right = x + bounds.width() / 2 > width / 2.0;
 		boolean bottom = y + bounds.height() / 2 > height / 2.0;
 
-		ChargeTrackerConfig config = configManager.get();
 		config.customPosition = true;
 		config.position = bottom
 				? right ? Position.BOTTOM_RIGHT : Position.BOTTOM_LEFT
@@ -117,7 +115,11 @@ public final class MoveHudScreen extends Screen {
 		configManager.update(config -> { });
 	}
 
-	/** Something to drag when no charge item is being tracked. */
+	/** The tracked items, or something to drag when there are none. */
+	static List<TrackedItem> itemsToShow(ItemTrackingManager tracker) {
+		return tracker.items().isEmpty() ? List.of(example()) : tracker.items();
+	}
+
 	private static TrackedItem example() {
 		return new TrackedItem(0, new ItemStack(Items.BLAZE_ROD), Component.translatable("chargetracker.move.example"),
 				new DetectedCharge(new ChargeReading(75, 100), DetectedCharge.Source.LORE, null, null), 0, 0,
