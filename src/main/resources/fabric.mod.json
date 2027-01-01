@@ -9,7 +9,8 @@
   "environment": "client",
   "entrypoints": {
     "client": ["io.github.chargetracker.ChargeTrackerClient"],
-    "modmenu": ["io.github.chargetracker.config.ChargeTrackerModMenu"]
+    "modmenu": ["io.github.chargetracker.config.ChargeTrackerModMenu"],
+    "gamblingasian:menu": ["io.github.chargetracker.hud.MenuEntry"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

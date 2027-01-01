@@ -60,7 +60,7 @@ public final class ChargeHudRenderer implements HudElement {
 		List<TrackedItem> items = tracker.items();
 		Minecraft client = Minecraft.getInstance();
 		if (!config.enabled || items.isEmpty() || client.player == null || client.gui.hud.isHidden()
-				|| client.getDebugOverlay().showDebugScreen() || client.gui.screen() instanceof MoveHudScreen) {
+				|| client.getDebugOverlay().showDebugScreen() || client.gui.screen() instanceof MoveHudScreen || MenuHook.moving()) {
 			return;
 		}
 		draw(graphics, config, items);
